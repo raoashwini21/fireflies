@@ -26,14 +26,14 @@ const KIND = [
   'great', 'amazing', 'awesome', 'love', 'loved', 'thank', 'thanks', 'grateful', 'proud', 'helpful', 'useful',
   'brilliant', 'incredible', 'inspiring', 'inspired', 'saved', 'well done', 'good job', 'great job', 'congrats',
   'congratulations', 'kudos', 'appreciate', 'keep going', 'nailed', 'fantastic', 'impressive', 'beautiful', 'clear',
-  'insightful', 'valuable', 'gem', 'fire', 'killer', 'best',
+  'insightful', 'valuable', 'gem', 'fire', 'killer', 'best', 'clearest', 'bookmarked', 'favourite', 'favorite', 'smart', 'love this',
 ];
 const FIRST = ['first time', 'my first', 'your first', 'first ever', 'for the first', 'first project', 'first sale',
   'first client', 'first customer', 'debut', 'first'];
 const SHIP = ['launched', 'launch', 'shipped', 'ship', 'published', 'live now', 'released', 'came 1st', 'came 2nd',
   'came 3rd', 'top 3', 'winner', 'won', 'finalist', 'accepted', 'hired', 'promoted', 'offer'];
 const NUMWORDS = ['impressions', 'views', 'followers', 'subscribers', 'reply rate', 'open rate', 'clicks', 'signups',
-  'sign-ups', 'users', 'revenue', 'sales', 'likes', 'reposts', 'downloads', 'stars', 'visitors', 'members', 'mrr', '%'];
+  'sign-ups', 'users', 'subscriber', 'revenue', 'sales', 'likes', 'reposts', 'downloads', 'stars', 'visitors', 'members', 'mrr', '%'];
 
 const has = (t, words) => words.filter(w => new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i').test(t));
 
@@ -66,7 +66,7 @@ export function guessPerson(lines) {
     const words = s.split(/\s+/).filter(Boolean);
     if (words.length < 1 || words.length > 4) continue;
     if (!/^\p{Lu}/u.test(words[0])) continue;
-    if (/^(you|your|post|reply|thanks|thank|saw|loved|this|great|first)$/i.test(words[0])) continue;
+    if (/^(you|your|post|reply|thanks|thank|saw|loved|this|great|first|new|just|today|congrats|congratulations|hey|hi)$/i.test(words[0])) continue;
     return s;
   }
   return null;

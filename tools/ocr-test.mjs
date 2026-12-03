@@ -4,6 +4,7 @@ import fs from 'fs';
 import { catchFirefly, wrapYear } from '../docs/engine.js';
 const dir = 'sample', files = fs.readdirSync(dir).filter(f => /\.(png|jpe?g)$/i.test(f));
 const worker = await createWorker('eng', 1, { langPath: 'node_modules/@tesseract.js-data/eng/4.0.0_best_int', gzip: true, cachePath: '/tmp/tcache' });
+await worker.setParameters({ tessedit_pageseg_mode: '11' });  // sparse text: app screens, big numbers
 const flies = [];
 for (const f of files) {
   const t0 = Date.now(); const { data } = await worker.recognize(`${dir}/${f}`);

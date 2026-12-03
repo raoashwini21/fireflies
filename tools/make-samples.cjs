@@ -9,6 +9,9 @@ const S = [
   ['Screenshot 2026-07-08 at 4.30.51 PM.png', 'comment', { name: 'Arjun Mehta', meta: '1d', text: 'First time I actually understood this topic. Great job explaining it!' }],
   ['Screenshot_20260819-221045.png', 'stat', { label: 'Reply rate', value: '12.4%', delta: 'best campaign this year' }],
   ['Screenshot 2026-10-26 at 9.02.33 AM.png', 'milestone', { title: 'Your build came 2nd', sub: 'Top 3 out of 25 builders' }],
+  ['Screenshot 2026-10-04 at 8.15.40 PM.png', 'comment', { name: 'Dev Kapoor', meta: '3h', text: 'Bookmarked. This is the clearest explanation I have seen all year 🔥' }],
+  ['Screenshot 2026-10-12 at 10.20.05 AM.png', 'stat', { label: 'New subscribers this week', value: '214', delta: 'your best week so far' }],
+  ['Screenshot 2026-10-19 at 6.02.51 PM.png', 'dm', { name: 'Nisha', text: 'Just wanted to say thank you. Your advice helped me land my first client!' }],
   ['Screenshot 2026-11-30 at 6.48.20 PM.png', 'dm', { name: 'Sana', text: 'Your thread got me to ship my first project. Thank you so much ❤️' }],
 ];
 const css = `body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f3f2ef;width:720px;padding:36px;box-sizing:border-box}
