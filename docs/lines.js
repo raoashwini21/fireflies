@@ -15,7 +15,7 @@ const LINES = {
   ],
   number: [
     '{number} {what}. That’s not luck, that’s you.',
-    '{number}. Last year this number didn’t exist.',
+    '{number}. Every single one of those is a real person.',
     'In {month}, {number} {what}. Small to them, huge to you.',
     'Numbers don’t flatter. This one was earned.',
   ],
