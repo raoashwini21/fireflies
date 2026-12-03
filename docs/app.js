@@ -35,7 +35,7 @@ function ocr() {
   workerP ||= Tesseract.createWorker('eng', 1, {
     workerPath: 'vendor/tesseract/worker.min.js', corePath: 'vendor/tesseract/', langPath: 'vendor/lang',
     gzip: true, cacheMethod: 'none', workerBlobURL: false,
-  }).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '11' }); return w; });   // sparse text suits app screens
+  }).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '11', user_defined_dpi: '300' }); return w; });   // sparse text suits app screens
   return workerP;
 }
 
