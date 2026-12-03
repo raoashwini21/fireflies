@@ -83,11 +83,14 @@ export function catchFirefly(text, name = '', lastModified = 0) {
   const realFirst = firsts.some(f => f !== 'first');
   // Decide the colour: a striking number wins, then firsts, then ships, then kind words.
   let kind = 'kind';
-  if (num && (num.what || num.value >= 500) && kinds.length < 3) kind = 'number';
+  // A photo with hardly any words is a memory, not a message.
+  const letters = (clean.match(/\p{L}/gu) || []).length;
+  if (letters < 12 && !num && !kinds.length && !ships.length && !firsts.length) kind = 'memory';
+  else if (num && (num.what || num.value >= 500) && kinds.length < 3) kind = 'number';
   else if (realFirst) kind = 'first';
   else if (ships.length && kinds.length < 2) kind = 'ship';
   else if (num) kind = 'number';
-  const person = kind === 'number' || kind === 'ship' ? null : guessPerson(lines);
+  const person = ['number', 'ship', 'memory'].includes(kind) ? null : guessPerson(lines);
   // Warmth: how glowing the words are, so we can find the brightest firefly.
   const warmth = kinds.length * 2 + (/[!❤🙌👏🎉🔥✨💛]/u.test(clean) ? 1 : 0) + (firsts.length ? 1 : 0);
   return {
@@ -97,7 +100,7 @@ export function catchFirefly(text, name = '', lastModified = 0) {
 }
 
 // ---------- the year, wrapped ----------
-export const COLOURS = { kind: 'Kind words', number: 'Numbers', first: 'Firsts', ship: 'Shipped' };
+export const COLOURS = { kind: 'Kind words', number: 'Numbers', first: 'Firsts', ship: 'Shipped', memory: 'Memories' };
 
 export function wrapYear(flies) {
   const dated = flies.filter(f => f.date).sort((a, b) => a.date - b.date);
@@ -125,4 +128,21 @@ export function wrapYear(flies) {
     cheer, topWords, biggestNumber: nums[0] ? { raw: nums[0].number.raw, what: nums[0].number.what, date: nums[0].date } : null,
     brightest, firstOne: firstStranger, firstCaught: dated[0] || null, lastCaught: dated.at(-1) || null,
   };
+}
+
+// ---------- wishes ----------
+// Suggest which moment might be a wish come true, by shared meaningful words. The person decides.
+const STOP = new Set('i a an the to of in on for and or my me be get got have more some this that with at it is was will want wish'.split(' '));
+const stem = w => w.toLowerCase().replace(/(ing|ed|es|s)$/, '');
+const keywords = t => new Set((t.toLowerCase().match(/[\p{L}\d]+/gu) || []).filter(w => w.length > 2 && !STOP.has(w)).map(stem));
+export function suggestForWish(wish, flies) {
+  const k = keywords(wish);
+  if (!k.size) return null;
+  let best = null;
+  for (const f of flies) {
+    const fk = keywords(f.text + ' ' + (f.number?.what || ''));
+    let hit = 0; for (const w of k) if (fk.has(w)) hit++;
+    if (hit && (!best || hit > best.hit)) best = { fly: f, hit };
+  }
+  return best ? best.fly : null;
 }

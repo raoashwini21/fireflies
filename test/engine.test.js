@@ -39,3 +39,30 @@ test('a small year still wraps', () => {
   assert.equal(y.biggestNumber.raw, '1,000');
   assert.equal(y.quietMonth.n, 0);
 });
+
+import { suggestForWish } from '../docs/engine.js';
+import { lineFor, closing } from '../docs/lines.js';
+
+test('a photo with no words is a memory', () => {
+  assert.equal(catchFirefly('  ~ ', 'IMG_20260612_181500.jpg').kind, 'memory');
+});
+
+test('wishes find the moment that matches them', () => {
+  const flies = [catchFirefly('You reached 1,000 followers', 'a.png'), catchFirefly('Sana\nmy first project shipped', 'b.png')];
+  assert.equal(suggestForWish('Reach 1000 followers on LinkedIn', flies)?.name, 'a.png');
+  assert.equal(suggestForWish('Learn to swim', flies), null);
+});
+
+test('every moment gets a warm line with its real details', () => {
+  const f = catchFirefly('Post impressions\n4,812\n+312% vs last post', 'Screenshot 2026-03-02 at 11.05.44 AM.png');
+  const line = lineFor(f);
+  assert.ok(line.length > 10 && !line.includes('{'));
+  assert.equal(lineFor(f), line);
+  const c = closing({ total: 9, quietMonth: { month: 'Jun', n: 0 } }, [{ text: 'Speak at a meetup', came: false }, { text: '1000 followers', came: true }]);
+  assert.deepEqual(c.nextJar, ['Speak at a meetup']);
+  assert.ok(c.lines.some(l => l.includes('June')));
+});
+
+test('a short win is still a win, not a photo', () => {
+  assert.equal(catchFirefly('Your build came 2nd\nTop 3 out of 25').kind, 'ship');
+});
