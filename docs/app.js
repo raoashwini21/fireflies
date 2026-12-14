@@ -168,99 +168,128 @@ function startStory(wishTexts) {
   state.wishes = wishTexts.map(text => { const s = suggestForWish(text, flies); return { text, came: null, fly: s?.fly || null, suggested: !!s }; });
   state.label = yearLabel; state.storyFlies = flies;
   const s = [];
-  s.push(() => `
-    <div class="kicker">${me ? `${esc(me)}, your` : 'Your'} ${esc(yearLabel)}, caught</div>
-    <img class="jarimg" src="art/jar-full.webp" alt="">
-    <div class="big">${year.total}</div>
-    <p class="say">firefl${year.total === 1 ? 'y' : 'ies'}. Each one a moment that made you glow.</p>
-    <div class="tap">tap to open the jar</div>`);
-  s.push(() => `
-    <div class="kicker">What lit up your year</div>
-    <div class="split">${Object.entries(COLOURS).filter(([k]) => year.counts[k]).map(([k, label]) =>
-      `<div><span class="dot" style="--c:${COLOUR[k]}"></span><b>${year.counts[k]}</b>${label.toLowerCase()}</div>`).join('')}</div>
-    ${year.cheer.length ? `<p class="say small">From ${year.cheer.length > 1 ? `${year.cheer.slice(0, -1).map(p => esc(p.first)).join(', ')} and ${esc(year.cheer.at(-1).first)}` : esc(year.cheer[0].first)}, and so many more.</p>` : ''}
-    <p class="hand">Let’s walk through it, month by month…</p>`);
-  // Every firefly gets seen: the year walked month by month, the brightest one up front, the rest a tap away.
-  const byMonth = new Map();
-  for (const f of [...flies].sort(byDate)) { const k = f.date ? f.date.getUTCFullYear() * 12 + f.date.getUTCMonth() : -1; if (!byMonth.has(k)) byMonth.set(k, []); byMonth.get(k).push(f); }
-  for (const [k, list] of byMonth) {
-    const star = [...list].sort((a, b) => (b.first ? 3 : 0) + b.warmth - (a.first ? 3 : 0) - a.warmth)[0];
-    const rest = list.filter(f => f !== star), shownRest = rest.slice(0, 11);
-    const label = k < 0 ? 'Undated' : `${MONTH[k % 12]}${state.year === 'all' ? ' ' + Math.floor(k / 12) : ''}`;
-    const slide = () => `
-      <div class="kicker">${esc(label)} · ${list.length} firefl${list.length === 1 ? 'y' : 'ies'}</div>
-      <figure class="moment act" data-open="0" style="--c:${COLOUR[star.kind]}"><span class="tag">${esc(star.kind === 'number' && star.number ? `${star.number.raw} ${star.number.what}` : COLOURS[star.kind])}</span><img src="${star.url}" alt="Your brightest moment of ${esc(label)}. Tap to open."></figure>
-      <p class="hand">${esc(teaserFor(star))}</p>
-      ${rest.length ? `<div class="strip act">${shownRest.map((f, i) => `<button class="tile" data-open="${i + 1}" style="--c:${COLOUR[f.kind]}" aria-label="Open moment ${i + 2}"><img src="${f.url}" alt="" loading="lazy"></button>`).join('')}${rest.length > shownRest.length ? `<button class="tile more" data-open="${shownRest.length + 1}">+${rest.length - shownRest.length}</button>` : ''}</div>` : ''}
-      <p class="say small">${esc(monthLine(k, list))}</p>`;
-    slide.gallery = [star, ...rest];
-    s.push(slide);
+  const add = (fn, opts = {}) => { Object.assign(fn, opts); s.push(fn); return fn; };
+  const mon = d => MONTH[d.getUTCMonth()];
+  const list = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] || '';
+
+  // 1. The jar lights up.
+  add(() => `
+    <div class="kicker">${me ? `${esc(me)}, your` : 'Your'} ${esc(yearLabel)}</div>
+    <img class="jarimg glowjar" src="art/jar-full.webp" alt="">
+    <div class="big" data-count="${year.total}">0</div>
+    <p class="say">little lights you caught this year.</p>
+    <div class="dots">${Object.entries(COLOURS).filter(([k]) => year.counts[k]).map(([k, label]) => `<span><i style="--c:${COLOUR[k]}"></i>${year.counts[k]} ${year.counts[k] === 1 ? ONE[k] : label.toLowerCase()}</span>`).join('')}</div>
+    <div class="tap">tap to open the jar</div>`, { chime: 'open' });
+
+  // 2–3. Then and now: where the light came from.
+  const a = year.arc;
+  if (a && a.kind === 'outward') {
+    add(() => `
+      <div class="kicker">${esc(mon(a.early[0].date))} – ${esc(mon(a.earlyEnd))}</div>
+      <p class="say lead">At the start, the light came from close by.</p>
+      ${a.earlyNames.length ? `<div class="people">${a.earlyNames.slice(0, 4).map((n, i) => `<div><span style="--c:${Object.values(HEX)[i % 5]}">${esc(n[0])}</span><b>${esc(n)}</b></div>`).join('')}</div>` : ''}
+      <p class="hand">${a.early.length - a.early.filter(f => f.world).length} of your first ${a.early.length} came from people who already knew you.</p>`);
+    add(() => floatHTML(a.worldLate, `
+      <div class="kicker">${esc(mon(a.lateStart))} – ${esc(mon(a.late.at(-1).date))}</div>
+      <p class="say lead">Then people you’d never met started saying it too.</p>`,
+      `<p class="hand">${a.worldLate.length} moments from ${a.lateNames.length || 'so many'} ${a.lateNames.length === 1 ? 'person' : 'people'}${a.platforms.length ? ` on ${esc(list(a.platforms))}` : ''}.</p>
+       ${a.firstWorld ? `<p class="fine">It started on ${esc(when(a.firstWorld.date))}${a.firstWorld.first ? `, with ${esc(a.firstWorld.first)}` : ''}.</p>` : ''}`), { gallery: a.worldLate, chime: 'peak', bright: true });
+  } else if (a && a.kind === 'world') {
+    add(() => floatHTML(a.worldAll, `
+      <div class="kicker">Out in the world</div>
+      <p class="say lead">People you’d never met took the time to say it.</p>`,
+      `<p class="hand">${a.worldAll.length} moments${a.names.length ? ` from ${esc(list(a.names.slice(0, 3)))}${a.names.length > 3 ? ' and more' : ''}` : ''}.</p>`), { gallery: a.worldAll, chime: 'peak', bright: true });
+  } else {
+    const kind = flies.filter(f => f.quote && !f.mine && f.words.length).sort((x, y) => y.warmth - x.warmth);
+    if (kind.length) add(() => floatHTML(kind, `
+      <div class="kicker">What they said</div>
+      <p class="say lead">Some people saw you before you saw yourself.</p>`, ''), { gallery: kind, chime: 'peak', bright: true });
   }
 
-  // ---------- the wishes: each one gets its own chapter, near the end ----------
-  const ws = [];
-  if (state.wishes.length) ws.push(() => `
-    <img class="hero small" src="art/wish.webp" alt="">
-    <div class="kicker">Your wishes</div>
-    <p class="say">You made ${state.wishes.length === 1 ? 'one wish' : `${state.wishes.length} wishes`} for this year.<br>Let’s see where ${state.wishes.length === 1 ? 'it' : 'they'} went.</p>`);
-  for (const w of state.wishes) {
-    w.near = wishMatches(w.text, flies).slice(0, 3).map(x => x.f);
-    const slide = () => w.picking ? pickerHTML(w, flies) : w.came === true ? cameHTML(w) : w.came === false ? notYetHTML(w) : askHTML(w);
-    slide.wish = w; ws.push(slide);
+  // 4. Your biggest cheerleader.
+  const top = year.cheer[0];
+  if (top && top.n >= 2) {
+    const theirs = flies.filter(f => f.first && f.first.toLowerCase() === top.first.toLowerCase()).sort(byDate);
+    add(() => `
+      <div class="kicker">Your biggest cheerleader</div>
+      <div class="big word">${esc(top.first)}</div>
+      <p class="say">showed up ${top.n} times this year${theirs[0]?.date ? `, from ${esc(mon(theirs[0].date))}${theirs.at(-1).date && mon(theirs.at(-1).date) !== mon(theirs[0].date) ? ` to ${esc(mon(theirs.at(-1).date))}` : ''}` : ''}.</p>
+      <div class="strip act">${theirs.slice(0, 8).map((f, i) => `<button class="tile" data-open="${i}" style="--c:${COLOUR[f.kind]}" aria-label="Open"><img src="${f.url}" alt=""></button>`).join('')}</div>
+      ${year.cheer.length > 1 ? `<p class="fine">And ${esc(list(year.cheer.slice(1, 4).map(p => p.first)))} right behind.</p>` : ''}`, { gallery: theirs, chime: 'soft' });
   }
-  if (year.brightestMonth && year.brightestMonth.n >= 2) s.push(() => {
+
+  // 5. The brightest stretch.
+  if (year.brightestMonth && year.brightestMonth.n >= 3) add(() => {
     const ms = year.months.slice(-12), max = Math.max(...ms.map(m => m.n));
     return `
     <div class="kicker">Your brightest month</div>
     <div class="big word">${esc(MONTH[year.brightestMonth.m])}</div>
-    <div class="months" style="grid-template-columns:repeat(${ms.length},1fr)">${ms.map(m => `<div class="${m.k === year.brightestMonth.k ? 'top' : ''}"><i style="height:${m.n ? 12 + (m.n / max) * 88 : 0}%"></i><span>${SHORT[m.m]}</span></div>`).join('')}</div>
-    <p class="say">${year.brightestMonth.n} firefl${year.brightestMonth.n === 1 ? 'y' : 'ies'} in ${esc(monthName(year.brightestMonth))}. Something was clicking.</p>`;
-  });
-  if (year.quietMonth) s.push(() => `
-    <img class="hero small wide" src="art/quiet.webp" alt="">
-    <div class="kicker">The quiet month</div>
-    <p class="say">${esc(monthName(year.quietMonth))} was quiet${year.quietMonth.n ? `, just ${year.quietMonth.n}` : ''}.<br>Quiet isn’t empty. You were growing roots.</p>`);
-  if (year.biggestNumber) s.push(() => `
+    <div class="months grow" style="grid-template-columns:repeat(${ms.length},1fr)">${ms.map((m, i) => `<div class="${m.k === year.brightestMonth.k ? 'top' : ''}"><i style="height:${m.n ? 12 + (m.n / max) * 88 : 0}%;animation-delay:${i * 60}ms"></i><span>${SHORT[m.m]}</span></div>`).join('')}</div>
+    <p class="say"><span data-count="${year.brightestMonth.n}">0</span> fireflies in ${esc(monthName(year.brightestMonth))}.${year.bestDay ? `<br>And ${year.bestDay.n} in a single day, on ${esc(when(year.bestDay.date))}.` : ''}</p>`;
+  }, { chime: 'soft' });
+  if (year.biggestNumber) add(() => `
     <div class="kicker">Your biggest number</div>
     <div class="big" style="color:var(--number)">${esc(year.biggestNumber.raw)}</div>
-    <p class="say">${esc(year.biggestNumber.what)}${year.biggestNumber.date ? ` · ${MONTH[year.biggestNumber.date.getUTCMonth()]}` : ''}</p>
-    <p class="hand">Small to them. Huge to you.</p>`);
-  if (year.cheer.length) s.push(() => `
-    <div class="kicker">The people who lit you up</div>
-    <div class="people">${year.cheer.map((p, i) => `<div><span style="--c:${Object.values(HEX)[i % 5]}">${esc(p.who)}</span><b>${esc(p.first)}</b><em>${p.n} firefl${p.n === 1 ? 'y' : 'ies'}</em></div>`).join('')}</div>
-    ${year.cheer[0].best?.quote ? `<blockquote class="quote small">“${esc(year.cheer[0].best.quote.slice(0, 120))}${year.cheer[0].best.quote.length > 120 ? '…' : ''}”<cite>${esc(year.cheer[0].first)}</cite></blockquote>` : ''}
-    <p class="say small">Some people saw you before you saw yourself.</p>`);
-  if (year.warmest && year.warmest.quote) s.push(() => `
-    <div class="kicker">If you keep only one</div>
-    <blockquote class="quote big">“${esc(year.warmest.quote)}”${year.warmest.first ? `<cite>${esc(year.warmest.first)}, ${esc(when(year.warmest.date))}</cite>` : year.warmest.date ? `<cite>${esc(when(year.warmest.date))}</cite>` : ''}</blockquote>
-    <p class="hand">Read this one on the hard days${me ? `, ${esc(me)}` : ''}.</p>`);
-  s.push(...ws);
-  s.push(() => {
+    <p class="say">${esc(year.biggestNumber.what)}${year.biggestNumber.date ? `, in ${esc(mon(year.biggestNumber.date))}` : ''}.</p>`, { chime: 'soft' });
+
+  // 6. The wishes, each its own chapter.
+  if (state.wishes.length) add(() => `
+    <img class="hero small" src="art/wish.webp" alt="">
+    <div class="kicker">Your wishes</div>
+    <p class="say lead">You made ${state.wishes.length === 1 ? 'one wish' : `${state.wishes.length} wishes`} for this year.<br>Let’s see where ${state.wishes.length === 1 ? 'it' : 'they'} went.</p>`, { chime: 'soft' });
+  for (const w of state.wishes) {
+    w.near = wishMatches(w.text, flies).slice(0, 3).map(x => x.f);
+    add(() => w.picking ? pickerHTML(w, flies) : w.came === true ? cameHTML(w) : w.came === false ? notYetHTML(w) : askHTML(w), { wish: w });
+  }
+
+  // 7. What it all adds up to, and next year's jar.
+  add(() => {
     const c = closing(year, state.wishes.map(w => ({ text: w.text, came: w.came === true })), me);
     return `
       <div class="kicker">${me ? `${esc(me)}, look` : 'Look'} what you did</div>
       <p class="say">${c.lines.map(esc).join('<br>')}</p>`;
-  });
-  s.push(() => {
+  }, { chime: 'soft' });
+  add(() => {
     const aff = jarAffirmations();
     return `
       <img class="hero small" src="art/jar-next.webp" alt="">
       <div class="kicker">Next year’s jar</div>
-      ${aff.length ? `<ul class="affirm">${aff.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      <p class="hand">These go on your wallpaper next.</p>`
-      : `<p class="say">Your jar is empty and full of room.<br>What will you catch next?</p>`}`;
-  });
-  s.push(() => `
+      ${aff.length ? `<ul class="affirm">${aff.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p class="say">Your jar is empty and full of room.<br>What will you catch next?</p>`}`;
+  }, { chime: 'peak' });
+
+  // 8. Every firefly, to browse at leisure.
+  const all = [...flies].sort(byDate);
+  add(() => `
+    <div class="kicker">The whole jar</div>
+    <p class="hand">All ${all.length}, in the order you caught them. Tap any to open.</p>
+    <div class="alljar act">${all.map((f, i) => `<button class="tile" data-open="${i}" style="--c:${COLOUR[f.kind]}" aria-label="Open moment ${i + 1}"><img src="${f.url}" alt="" loading="lazy"></button>`).join('')}</div>`, { gallery: all });
+
+  // 9. The wallpaper.
+  add(() => `
     <div class="kicker">Your year, on your lock screen</div>
     <img class="cardprev tall" id="cardPrev" alt="Your year as a phone wallpaper">
     <div class="row act">
       <button class="btn primary small" id="shareCard">Save wallpaper</button>
       <button class="btn ghost small" id="again">Start over</button>
     </div>
-    <p class="fine act">Only counts, colours and your own wishes. No screenshots, no one else’s names.</p>`);
+    <p class="fine act">Only counts, colours and your own wishes. No screenshots, no one else’s names.</p>`, { chime: 'open' });
+
   state.slides = s; state.yearData = year; state.at = 0;
+  music.start();
   show('story'); render();
 }
+
+// Their own words rise out of the jar, one after another, like fireflies. Tap one to see the screenshot.
+function floatHTML(flies, top, bottom) {
+  const qs = flies.filter(f => f.quote && f.quote.length >= 12 && !f.mine).sort((x, y) => (y.first ? 4 : 0) + y.warmth - (x.first ? 4 : 0) - x.warmth).slice(0, 5);
+  return `${top}
+    <div class="floaters act">${qs.map((f, i) => `<button class="fq" data-open="${flies.indexOf(f)}" style="--d:${0.5 + i * 0.9}s;--x:${[-18, 22, -8, 16, -24][i]}px">
+      “${esc(f.quote.length > 80 ? f.quote.slice(0, 78).replace(/\s+\S*$/, '') + '…' : f.quote)}”${f.first ? `<cite>${esc(f.first)}${f.platform && f.platform !== 'public' ? `, on ${esc(f.platform)}` : ''}</cite>` : ''}</button>`).join('')}
+      <img class="floatjar" src="art/jar-full.webp" alt=""></div>
+    ${bottom}`;
+}
+
+const ONE = { kind: 'kind word', number: 'number', first: 'first', ship: 'win', memory: 'memory' };
 const MONTHS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function askHTML(w) {
@@ -359,6 +388,14 @@ function render() {
     render();
   }));
   if ($('cardPrev')) drawCard();
+  // Numbers count up, the background brightens on the big reveals, and a few notes ring out.
+  el.querySelectorAll('[data-count]').forEach(n => {
+    const to = +n.dataset.count, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 1400); n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  document.body.classList.toggle('bright', !!make.bright);
+  if (make.chime) music.chime(make.chime);
   el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openLightbox(make.gallery, +b.dataset.open); }));
   if ($('again')) $('again').addEventListener('click', reset);
 }
@@ -432,10 +469,47 @@ $('lbNext').addEventListener('click', e => { e.stopPropagation(); lb.i++; showLb
   $('lightbox').addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (dx < -50 && lb.i < lb.list.length - 1) { lb.i++; showLb(); } else if (dx > 50 && lb.i > 0) { lb.i--; showLb(); } }); }
 
+// ---------- a music box, played right here on the phone (no files, nothing downloaded) ----------
+const music = (() => {
+  let ctx = null, master = null, on = true, timer = null, playing = false;
+  const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  function bell(freq, t, vol = .1, dur = 2.8) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; o2.type = 'sine'; o2.frequency.value = freq * 2.01; g2.gain.value = .22;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.start(t); o2.start(t); o.stop(t + dur); o2.stop(t + dur);
+  }
+  function setup() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = on ? .45 : 0;
+    const delay = ctx.createDelay(), fb = ctx.createGain(), lp = ctx.createBiquadFilter();
+    delay.delayTime.value = .34; fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 2400;
+    master.connect(ctx.destination); master.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(ctx.destination);
+    for (const f of [130.81, 196]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = .022; o.connect(g); g.connect(master); o.start(); }
+  }
+  function loop() {
+    clearTimeout(timer); if (!on || !ctx) return;
+    if (Math.random() < .7) bell(scale[Math.floor(Math.random() * 6)], ctx.currentTime + .05, .045 + Math.random() * .035);
+    timer = setTimeout(loop, 700 + Math.random() * 600);
+  }
+  return {
+    start() { try { if (!ctx) setup(); ctx.resume(); if (!playing) { playing = true; loop(); } } catch { /* no audio here */ } },
+    chime(kind) {
+      if (!ctx || !on) return;
+      const t = ctx.currentTime + .06, notes = kind === 'peak' ? [0, 2, 4, 5, 7] : kind === 'open' ? [0, 2, 4] : [4, 2];
+      notes.forEach((n, i) => bell(scale[n], t + i * .13, .09));
+    },
+    toggle() { on = !on; if (ctx) { master.gain.setTargetAtTime(on ? .45 : 0, ctx.currentTime, .1); if (on) loop(); else clearTimeout(timer); } return on; },
+    stop() { clearTimeout(timer); playing = false; if (ctx) { ctx.close().catch(() => {}); ctx = null; } },
+  };
+})();
+$('soundBtn').addEventListener('click', e => { e.stopPropagation(); const on = music.toggle(); $('soundBtn').textContent = on ? '♪ on' : '♪ off'; $('soundBtn').setAttribute('aria-pressed', String(on)); });
+
 // ---------- leave nothing behind ----------
 function reset() {
   state.urls.forEach(u => URL.revokeObjectURL(u));
-  closeLb();
+  closeLb(); music.stop(); document.body.classList.remove('bright');
   Object.assign(state, { flies: [], wishes: [], urls: [], slides: [], at: 0, sample: false, year: null });
   $('yearPick').hidden = true;
   $('jarCount').textContent = '0'; $('fillBar').style.width = '0';

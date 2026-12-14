@@ -246,6 +246,7 @@ export function catchFirefly(read, name = '', lastModified = 0, me = '') {
   else if (!best && stats.length && stats[0].value >= 100 && stats[0].score >= 45) kind = 'number';
   else if (best && best.fromMe) kind = 'ship';
 
+  const where = whereFrom(ctx);
   const quote = kind === 'memory' || kind === 'number' && !praise ? null : best ? shorten(best.s) : null;
   const meFirst = me.trim().split(/\s+/)[0].toLowerCase();
   const person = best && !best.fromMe && best.who && !best.who.me && !/certif/i.test(ctx) && !(meFirst && best.who.name.toLowerCase().startsWith(meFirst)) ? best.who.name : null;
@@ -254,8 +255,22 @@ export function catchFirefly(read, name = '', lastModified = 0, me = '') {
     name, date: dateFromName(name, lastModified), kind, words: kinds.map(w => w.toLowerCase()),
     number: kind === 'number' ? stats[0] || null : null, stats,
     quote, person, first: person ? firstName(person) : null, who: person ? initials(person) : null, mine: !!(best && best.fromMe),
-    warmth, text: all, firsts, ships,
+    warmth, text: all, firsts, ships, world: where.world, platform: where.platform,
   };
+}
+
+// Public posts carry handles, view counts and reply buttons; chats, team tools and email don't.
+function whereFrom(t) {
+  const strong = /\br\/\w{3,}|upvote|subreddit/i.test(t) ? 'Reddit'
+    : /\bimpressions\b|\b(1st|2nd|3rd) ·|linkedin|\bLike\b.{0,12}\bReply\b|\breactions?\b|\d followers\b/im.test(t) ? 'LinkedIn'
+    : /\bviews\b|\brepost|post your reply|replying to|@\w{3,}\s*[·-]\s*\d+[smhd]\b|retweet/i.test(t) ? 'X' : null;
+  if (strong) return { world: true, platform: strong };
+  // Team chats and email: your circle, even when someone is @mentioned.
+  if (/\bmembers\b|#\s?[a-z][\w-]+|\bchannel\b|\bto me\b|\binbox\b|\btyping\b|\bonline\b|last seen|✓✓|\bteams?\b|\bslack\b|whatsapp/i.test(t)) return { world: false, platform: null };
+  const weak = /\bL\d{2}\b|discord/i.test(t) ? 'Discord'
+    : /★|helpful \(|ratings? &|local guide/i.test(t) ? 'reviews'
+    : /(^|\s)@[A-Za-z0-9_]{3,}\b(?!\s+[A-Z][a-z])/.test(t) ? 'public' : null;
+  return { world: !!weak, platform: weak };
 }
 
 // Keep a quote short enough to read on a phone, cutting at a sentence where we can.
@@ -289,7 +304,27 @@ export function wrapYear(flies) {
   const cheer = Object.values(people).sort((a, b) => b.n - a.n || (b.best?.warmth || 0) - (a.best?.warmth || 0)).slice(0, 5);
   const nums = flies.filter(f => f.number).sort((a, b) => b.number.score - a.number.score);
   const warmest = [...flies].filter(f => f.quote && !f.mine && f.words.length).sort((a, b) => b.warmth - a.warmth)[0] || null;
+  // Recognition = someone else's kind words or a win. Split the year in thirds and compare where it came from.
+  const rec = dated.filter(f => !f.mine && (f.person || f.quote) && ['kind', 'first', 'ship'].includes(f.kind));
+  let arc = null;
+  if (rec.length >= 6) {
+    const t0 = rec[0].date.getTime(), t1 = rec.at(-1).date.getTime(), cut1 = t0 + (t1 - t0) / 3, cut2 = t0 + (t1 - t0) * 2 / 3;
+    const early = rec.filter(f => f.date.getTime() <= cut1), late = rec.filter(f => f.date.getTime() >= cut2);
+    const share = l => l.length ? l.filter(f => f.world).length / l.length : 0;
+    const names = l => [...new Set(l.filter(f => f.first).map(f => f.first))];
+    const firstWorld = rec.find(f => f.world && f.quote) || null;
+    const worldLate = late.filter(f => f.world);
+    if (early.length && late.length && share(late) - share(early) >= 0.2 && worldLate.length >= 2)
+      arc = { kind: 'outward', early, late, earlyNames: names(early.filter(f => !f.world)), lateNames: names(worldLate), worldLate, firstWorld,
+        earlyEnd: new Date(cut1), lateStart: new Date(cut2), platforms: [...new Set(worldLate.map(f => f.platform).filter(p => p && p !== 'public'))] };
+    else if (rec.filter(f => f.world).length >= 3)
+      arc = { kind: 'world', worldAll: rec.filter(f => f.world), firstWorld, names: names(rec.filter(f => f.world)) };
+  }
+  // The single brightest day.
+  const days = {}; for (const f of dated) { const k = f.date.toISOString().slice(0, 10); (days[k] ||= []).push(f); }
+  const bestDay = Object.values(days).sort((a, b) => b.length - a.length)[0];
   return {
+    arc, bestDay: bestDay && bestDay.length >= 3 ? { date: bestDay[0].date, n: bestDay.length, flies: bestDay } : null,
     total: flies.length, counts, months, multiYear: months.length > 12 || (dated.length && dated[0].date.getUTCFullYear() !== dated.at(-1).date.getUTCFullYear()),
     brightestMonth: brightest && brightest.n ? brightest : null,
     quietMonth: quiet ? quiet : null,

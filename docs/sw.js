@@ -1,5 +1,5 @@
 // Keeps Fireflies working offline. It only caches the app itself, never anything you add.
-const V = 'fireflies-v5';
+const V = 'fireflies-v6';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'lines.js', 'util.js', 'manifest.webmanifest',
   'vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js', 'vendor/lang/eng.traineddata.gz'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
