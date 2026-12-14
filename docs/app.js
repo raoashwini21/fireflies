@@ -1,7 +1,7 @@
 // Fireflies: read a year of small wins from screenshots, then tell it back as a story.
 // Everything happens in this tab. Nothing is uploaded and nothing is saved.
 import { catchFirefly, wrapYear, suggestForWish, rankForWish, wishMatches, COLOURS } from './engine.js';
-import { lineFor, closing, affirmation, jarLine, teaserFor, monthLine } from './lines.js';
+import { lineFor, closing, affirmation, jarLine, teaserFor, monthLine, feelingLine } from './lines.js';
 
 const $ = id => document.getElementById(id);
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -144,12 +144,53 @@ function wishInput(value = '') {
   $('wishList').appendChild(i);
   return i;
 }
+// ---------- the ones that mattered, and how they felt ----------
+const FEELS = [['dream', 'a dream come true'], ['proud', 'proud'], ['seen', 'seen'], ['laughed', 'laughed so much'],
+  ['brave', 'brave'], ['grateful', 'grateful'], ['loved', 'loved'], ['relief', 'relieved']];
 $('toWishes').addEventListener('click', () => {
+  const flies = [...inYear()].sort(byDate);
+  state.picks = state.picks?.filter(f => flies.includes(f)) || [];
+  const draw = () => {
+    $('pickGrid').innerHTML = flies.map((f, i) => { const n = state.picks.indexOf(f);
+      return `<div class="ptile ${n >= 0 ? 'on' : ''}"><button class="psel" data-i="${i}" aria-pressed="${n >= 0}" aria-label="Moment ${i + 1}${f.date ? ', ' + when(f.date) : ''}"><img src="${f.url}" alt="" loading="lazy">${n >= 0 ? `<b>${n + 1}</b>` : ''}</button><button class="pzoom" data-z="${i}" aria-label="Open big">⤢</button></div>`; }).join('');
+    $('toFeel').disabled = !state.picks.length;
+    $('toFeel').textContent = state.picks.length ? `Next (${state.picks.length}) →` : 'Next →';
+  };
+  $('pickGrid').onclick = e => {
+    const z = e.target.closest('[data-z]'); if (z) { openLightbox(flies, +z.dataset.z); return; }
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    const f = flies[+b.dataset.i], n = state.picks.indexOf(f);
+    if (n >= 0) state.picks.splice(n, 1); else if (state.picks.length < 5) state.picks.push(f);
+    draw();
+  };
+  draw(); show('picks');
+});
+$('skipPicks').addEventListener('click', () => { state.picks = []; openWishes(); });
+$('toFeel').addEventListener('click', () => {
+  $('feelList').innerHTML = state.picks.map((f, i) => `
+    <div class="feelcard">
+      <button class="fthumb" data-z="${i}" aria-label="Open big"><img src="${f.url}" alt=""></button>
+      <div>
+        <div class="chips">${FEELS.map(([k, label]) => `<button class="chip ${f.feel === k ? 'on' : ''}" data-f="${i}" data-k="${k}">${label}</button>`).join('')}</div>
+        <input class="note" data-n="${i}" maxlength="90" placeholder="In a few words (optional)" value="${esc(f.note || '')}">
+      </div>
+    </div>`).join('');
+  $('feelList').onclick = e => {
+    const z = e.target.closest('[data-z]'); if (z) { openLightbox(state.picks, +z.dataset.z); return; }
+    const c = e.target.closest('[data-k]'); if (!c) return;
+    const f = state.picks[+c.dataset.f]; f.feel = f.feel === c.dataset.k ? null : c.dataset.k;
+    c.parentNode.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x.dataset.k === f.feel));
+  };
+  $('feelList').oninput = e => { if (e.target.dataset.n) state.picks[+e.target.dataset.n].note = e.target.value.trim(); };
+  show('feel');
+});
+$('feelDone').addEventListener('click', () => openWishes());
+function openWishes() {
   $('wishList').innerHTML = '';
   if (state.sample) ['Reach 1,000 followers', 'Ship my first project', 'Speak at a meetup'].forEach(w => wishInput(w));
   else for (let k = 0; k < 3; k++) wishInput();
   show('wishes');
-});
+}
 $('addWish').addEventListener('click', () => { if ($('wishList').children.length < 6) wishInput().focus(); });
 $('skipWishes').addEventListener('click', () => startStory([]));
 $('startStory').addEventListener('click', () => startStory([...$('wishList').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean)));
@@ -232,6 +273,20 @@ function startStory(wishTexts) {
     <div class="big" style="color:var(--number)">${esc(year.biggestNumber.raw)}</div>
     <p class="say">${esc(year.biggestNumber.what)}${year.biggestNumber.date ? `, in ${esc(mon(year.biggestNumber.date))}` : ''}.</p>`, { chime: 'soft' });
 
+  // The heart of it: the moments they chose, in their words.
+  const picks = (state.picks || []).filter(f => flies.includes(f)).sort(byDate);
+  if (picks.length) {
+    add(() => `
+      <img class="jarimg glowjar small" src="art/jar-full.webp" alt="">
+      <p class="say lead">And then, the ${picks.length === 1 ? 'moment' : `${picks.length} moments`} that mattered most.</p>
+      <p class="hand">The ones you chose.</p>`, { chime: 'soft' });
+    for (const f of picks) add(() => `
+      ${f.date ? `<div class="kicker">${esc(when(f.date))}</div>` : ''}
+      <p class="say lead">${esc(feelingLine(f))}</p>
+      <figure class="moment hero-moment act" data-open="0"><img src="${f.url}" alt="Your moment. Tap to open."></figure>
+      ${f.note ? `<p class="hand note">“${esc(f.note)}”</p>` : ''}`, { gallery: [f], chime: f.feel === 'dream' ? 'peak' : 'open', bright: f.feel === 'dream' || f.feel === 'proud' });
+  }
+
   // 6. The wishes, each its own chapter.
   if (state.wishes.length) add(() => `
     <img class="hero small" src="art/wish.webp" alt="">
@@ -244,7 +299,7 @@ function startStory(wishTexts) {
 
   // 7. What it all adds up to, and next year's jar.
   add(() => {
-    const c = closing(year, state.wishes.map(w => ({ text: w.text, came: w.came === true })), me);
+    const c = closing(year, state.wishes.map(w => ({ text: w.text, came: w.came === true })), me, picks);
     return `
       <div class="kicker">${me ? `${esc(me)}, look` : 'Look'} what you did</div>
       <p class="say">${c.lines.map(esc).join('<br>')}</p>`;
@@ -281,7 +336,10 @@ function startStory(wishTexts) {
 
 // Their own words rise out of the jar, one after another, like fireflies. Tap one to see the screenshot.
 function floatHTML(flies, top, bottom) {
-  const qs = flies.filter(f => f.quote && f.quote.length >= 12 && !f.mine).sort((x, y) => (y.first ? 4 : 0) + y.warmth - (x.first ? 4 : 0) - x.warmth).slice(0, 5);
+  // People and words from the moments they chose belong to their own chapter, not to this one.
+  const mine = state.picks || [], theirNames = new Set(mine.map(f => f.first).filter(Boolean)), theirWords = new Set(mine.map(f => (f.quote || '').slice(0, 40)));
+  let qs = flies.filter(f => f.quote && f.quote.length >= 12 && !f.mine && !mine.includes(f) && !theirNames.has(f.first) && !theirWords.has(f.quote.slice(0, 40))).sort((x, y) => (y.first ? 4 : 0) + y.warmth - (x.first ? 4 : 0) - x.warmth).slice(0, 5);
+  const named = qs.filter(f => f.first); if (named.length >= 3) qs.splice(0, qs.length, ...named);
   return `${top}
     <div class="floaters act">${qs.map((f, i) => `<button class="fq" data-open="${flies.indexOf(f)}" style="--d:${0.5 + i * 0.9}s;--x:${[-18, 22, -8, 16, -24][i]}px">
       “${esc(f.quote.length > 80 ? f.quote.slice(0, 78).replace(/\s+\S*$/, '') + '…' : f.quote)}”${f.first ? `<cite>${esc(f.first)}${f.platform && f.platform !== 'public' ? `, on ${esc(f.platform)}` : ''}</cite>` : ''}</button>`).join('')}
@@ -355,7 +413,8 @@ async function drawWallpaper() {
 
 // Tap the moment a wish came true. The likeliest moments come first.
 function pickerHTML(w, flies) {
-  const ranked = rankForWish(w.text, flies), shown = ranked.slice(0, w.showAll ? ranked.length : 18);
+  const picks = (state.picks || []).filter(f => flies.includes(f));
+  const ranked = [...picks, ...rankForWish(w.text, flies).filter(f => !picks.includes(f))], shown = ranked.slice(0, w.showAll ? ranked.length : 18);
   return `
     <div class="kicker">“${esc(w.text)}”</div>
     <p class="hand">Tap the moment it came true</p>
@@ -432,12 +491,16 @@ async function drawCard() {
   const gap = 170, x0 = W / 2 - (parts.length - 1) * gap / 2;
   parts.forEach(([k, label], i) => { const x = x0 + i * gap; glow(x, 1930, 34, .5); g.fillStyle = HEX[k]; g.beginPath(); g.arc(x, 1930, 11, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#2e2a22'; g.font = '700 34px Nunito'; g.fillText(String(y.counts[k]), x, 1990); g.fillStyle = '#9a8f7e'; g.font = '700 20px Nunito'; g.fillText(label.toLowerCase(), x, 2020); });
+  // How the year felt, in the words they chose.
+  const felt = [...new Set((state.picks || []).map(f => FEELS.find(([k]) => k === f.feel)?.[1]).filter(Boolean))];
+  if (felt.length) { g.fillStyle = '#8a6a3e'; g.font = 'italic 500 40px Cormorant'; g.fillText(fit(g, `this year I felt ${felt.join(', ').replace(/, ([^,]*)$/, ' and $1')}`, W - 160), W / 2, 2072); }
   // Their own wishes, as affirmations.
-  const aff = jarAffirmations().slice(0, 3);
+  const aff = jarAffirmations().slice(0, felt.length ? 2 : 3);
   g.fillStyle = '#5c7a4e'; g.font = 'italic 500 44px Cormorant';
-  aff.forEach((t, i) => g.fillText(fit(g, '✦ ' + t, W - 160), W / 2, 2110 + i * 62));
+  const top0 = felt.length ? 2150 : 2110;
+  aff.forEach((t, i) => g.fillText(fit(g, '✦ ' + t, W - 160), W / 2, top0 + i * 62));
   g.fillStyle = '#8a6a3e'; g.font = '700 22px Nunito';
-  g.fillText(`${myName() ? myName().toUpperCase() + '’S' : 'MY'} ${String(state.label).toUpperCase()} IN FIREFLIES`, W / 2, 2110 + aff.length * 62 + 40);
+  g.fillText(`${myName() ? myName().toUpperCase() + '’S' : 'MY'} ${String(state.label).toUpperCase()} IN FIREFLIES`, W / 2, top0 + aff.length * 62 + 40);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob); state.urls.push(url);
   if (!$('cardPrev')) return;
@@ -510,7 +573,7 @@ $('soundBtn').addEventListener('click', e => { e.stopPropagation(); const on = m
 function reset() {
   state.urls.forEach(u => URL.revokeObjectURL(u));
   closeLb(); music.stop(); document.body.classList.remove('bright');
-  Object.assign(state, { flies: [], wishes: [], urls: [], slides: [], at: 0, sample: false, year: null });
+  Object.assign(state, { picks: [], flies: [], wishes: [], urls: [], slides: [], at: 0, sample: false, year: null });
   $('yearPick').hidden = true;
   $('jarCount').textContent = '0'; $('fillBar').style.width = '0';
   show('welcome');

@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const t0 = Date.now(); await p.click('#sampleBtn'); await p.waitForTimeout(2500); await p.screenshot({ path: '/tmp/ff-2.jpg', quality: 70, type: 'jpeg' });
   await p.waitForSelector('#fillDone:not([hidden])', { timeout: 120000 }); console.log('read 9 in', Date.now() - t0, 'ms');
   await p.screenshot({ path: '/tmp/ff-3.jpg', quality: 70, type: 'jpeg' });
-  await p.click('#toWishes'); await p.waitForTimeout(800); await p.screenshot({ path: '/tmp/ff-4.jpg', quality: 70, type: 'jpeg' });
+  await p.click('#toWishes'); await p.waitForTimeout(300); await p.click('#skipPicks'); await p.waitForTimeout(800); await p.screenshot({ path: '/tmp/ff-4.jpg', quality: 70, type: 'jpeg' });
   await p.click('#startStory');
   const n = await p.$$eval('#pips i', x => x.length); console.log('slides', n);
   for (let i = 0; i < n; i++) {

@@ -70,10 +70,11 @@ export function lineFor(f, me = '') {
 }
 
 // The last screen: what this year proves, and what goes into next year's jar.
-export function closing(year, wishes, me = '') {
+export function closing(year, wishes, me = '', picks = []) {
   const done = wishes.filter(w => w.came), waiting = wishes.filter(w => !w.came);
   const lines = [];
   lines.push(`${me ? `${me}, this` : 'This'} year you caught ${year.total} firefl${year.total === 1 ? 'y' : 'ies'}.`);
+  if (picks.length) lines.push(`${picks.length === 1 ? 'One moment' : `${picks.length} moments`} you’ll never forget.`);
   if (year.cheer.length) lines.push(`${year.cheer.length === 1 ? `${year.cheer[0].first} was` : `${year.cheer.slice(0, 3).map(p => p.first).join(', ').replace(/, ([^,]*)$/, ' and $1')} were`} cheering the whole way.`);
   if (done.length) lines.push(`${done.length} wish${done.length === 1 ? '' : 'es'} came true. That’s not a coincidence.`);
   if (year.quietMonth) lines.push(`Even ${MONTH[year.quietMonth.m]}, the quiet month, didn’t stop you.`);
@@ -187,4 +188,21 @@ export function monthLine(m, flies) {
   if (k('number') >= 2) return 'The numbers moved this month.';
   if (people.length === 1) return `${people[0]} was in your corner.`;
   return flies.length >= 8 ? 'A full jar of a month.' : 'Small lights, all of them yours.';
+}
+
+// ---------- the moments they chose ----------
+const FEEL_LINES = {
+  dream: ['A dream came true.', 'The day a dream came true.'],
+  proud: ['You were proud of yourself. Stay proud.', 'The day you were proud of you.'],
+  seen: ['Someone really saw you.', 'The day you felt seen.'],
+  laughed: ['You laughed till it hurt.', 'Pure, silly joy.'],
+  brave: ['You were brave here.', 'Scared, and you did it anyway.'],
+  grateful: ['Grateful, all the way down.', 'A thank-you moment.'],
+  loved: ['So loved.', 'Surrounded by love.'],
+  relief: ['You could finally breathe.', 'The weight came off.'],
+};
+export function feelingLine(f) {
+  const pool = FEEL_LINES[f.feel];
+  if (!pool) return teaserFor(f);
+  return pool[hashStr(f.name) % pool.length];
 }
