@@ -191,10 +191,6 @@ function startStory(wishTexts) {
     <div class="kicker">The people who lit you up</div>
     <div class="people">${year.cheer.map((p, i) => `<div><span style="--c:${Object.values(HEX)[i % 5]}">${esc(p.who)}</span><em>${p.n} firefl${p.n === 1 ? 'y' : 'ies'}</em></div>`).join('')}</div>
     <p class="say">Some people saw you before you saw yourself.</p>`);
-  if (year.topWords.length) s.push(() => `
-    <div class="kicker">Words people used for you</div>
-    <div class="words">${year.topWords.map(w => `<span>${esc(w)}</span>`).join('')}</div>
-    <p class="hand">Keep these somewhere you can see them.</p>`);
   s.push(() => {
     const c = closing(year, state.wishes.map(w => ({ text: w.text, came: w.came === true })));
     return `
