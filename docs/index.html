@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fireflies · your year, caught in a jar</title>
 <meta name="description" content="Turn the screenshots of your small wins, kind words and favourite moments into a year in review. Everything stays on your device.">
-<meta name="theme-color" content="#f5faf4">
+<meta name="theme-color" content="#faf6ee">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="art/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,13 +14,14 @@
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
 <div class="glows" id="glows" aria-hidden="true"></div>
 
 <main id="app">
 
   <!-- 1. Welcome -->
   <section class="screen on" id="welcome">
-    <img class="hero" src="art/catcher-wave.webp" alt="A girl in a cosy cardigan waving, holding a glowing jar of fireflies">
+    <img class="hero" src="art/hero.webp" alt="A glass jar of glowing fireflies with its cork lid lifted, a few fireflies drifting out">
     <h1>Fireflies</h1>
     <p class="lede">Every kind word, every small win, every moment you kept.<br>Let’s open your year.</p>
     <label class="btn primary" for="pick">Open my jar <small>choose screenshots &amp; photos</small></label>
@@ -32,8 +33,7 @@
   <!-- 2. Catching -->
   <section class="screen" id="fill">
     <div class="catching">
-      <img class="catcher" src="art/catcher-catch.webp" alt="">
-      <div class="jarbox"><img class="jar" src="art/jar-next.webp" alt="A glass jar"><span class="jarcount" id="jarCount">0</span></div>
+      <div class="jarbox"><img class="jar" src="art/catching.webp" alt="Fireflies flying into an open glass jar"><span class="jarcount" id="jarCount">0</span></div>
     </div>
     <h2 id="fillTitle">Catching your fireflies…</h2>
     <p class="lede" id="fillText">Reading each moment, right here on your phone.</p>
@@ -48,7 +48,7 @@
 
   <!-- 3. Wishes -->
   <section class="screen" id="wishes">
-    <img class="hero small" src="art/wish.webp" alt="A shooting star turning into a firefly">
+    <img class="hero small" src="art/wish.webp" alt="A folded paper star with a firefly following it">
     <h2>Before we look back…</h2>
     <p class="lede">What did you wish for this year? Big or small.</p>
     <div id="wishList" class="wishlist"></div>

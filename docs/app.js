@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const SHORT = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const COLOUR = { kind: 'var(--kind)', number: 'var(--number)', first: 'var(--first)', ship: 'var(--ship)', memory: 'var(--memory)' };
-const HEX = { kind: '#e6a531', number: '#3f9cc4', first: '#df6f97', ship: '#4f9e61', memory: '#e0844f' };
+const HEX = { kind: '#d99a2b', number: '#5b8fa8', first: '#c97a8a', ship: '#6e8b5e', memory: '#b98a5e' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const MAX_FILES = 300, MAX_BYTES = 25 * 1024 * 1024;
@@ -147,7 +147,7 @@ function startStory(wishTexts) {
   const s = [];
   s.push(() => `
     <div class="kicker">Your year, caught</div>
-    <img class="jarimg" src="art/jar.webp" alt="">
+    <img class="jarimg" src="art/jar-full.webp" alt="">
     <div class="big">${year.total}</div>
     <p class="say">firefl${year.total === 1 ? 'y' : 'ies'}. Each one a moment that made you glow.</p>
     <div class="tap">tap to open the jar</div>`);
@@ -179,7 +179,7 @@ function startStory(wishTexts) {
     <div class="months">${year.byMonth.map((n, i) => `<div class="${MONTHS3[i] === year.brightestMonth.month ? 'top' : ''}"><i style="height:${n ? 12 + (n / Math.max(...year.byMonth)) * 88 : 0}%"></i><span>${SHORT[i]}</span></div>`).join('')}</div>
     <p class="say">${year.brightestMonth.n} firefl${year.brightestMonth.n === 1 ? 'y' : 'ies'} in one month. Something was clicking.</p>`);
   if (year.quietMonth) s.push(() => `
-    <img class="hero small" src="art/catcher-sit.webp" alt="">
+    <img class="hero small wide" src="art/quiet.webp" alt="">
     <div class="kicker">The quiet month</div>
     <p class="say">${MONTH[MONTHS3.indexOf(year.quietMonth.month)]} was quiet${year.quietMonth.n ? `, just ${year.quietMonth.n}` : ''}.<br>Quiet isn’t empty. You were growing roots.</p>`);
   if (year.biggestNumber) s.push(() => `
@@ -242,36 +242,36 @@ async function drawCard() {
   await document.fonts.ready;
   const y = state.year, W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H; const g = c.getContext('2d');
-  const jar = await loadImg('art/jar.webp');
-  g.fillStyle = '#f5faf4'; g.fillRect(0, 0, W, H);
+  const jar = await loadImg('art/jar-full.webp');
+  g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
   const warm = g.createRadialGradient(W / 2, -100, 50, W / 2, -100, 900);
-  warm.addColorStop(0, 'rgba(214,238,218,.95)'); warm.addColorStop(1, 'rgba(214,238,218,0)');
+  warm.addColorStop(0, 'rgba(244,226,196,.95)'); warm.addColorStop(1, 'rgba(244,226,196,0)');
   g.fillStyle = warm; g.fillRect(0, 0, W, H);
   const blush = g.createRadialGradient(W, H, 50, W, H, 700);
-  blush.addColorStop(0, 'rgba(228,243,223,.9)'); blush.addColorStop(1, 'rgba(228,243,223,0)');
+  blush.addColorStop(0, 'rgba(222,232,212,.9)'); blush.addColorStop(1, 'rgba(222,232,212,0)');
   g.fillStyle = blush; g.fillRect(0, 0, W, H);
   g.textAlign = 'center';
-  g.fillStyle = '#2f6f47'; g.font = '700 28px Nunito'; g.fillText(`MY ${new Date().getFullYear()} IN FIREFLIES`, W / 2, 120);
-  g.drawImage(jar, W / 2 - 240, 170, 480, 480);
-  g.fillStyle = '#1f2e25'; g.font = '700 150px Fraunces';
+  g.fillStyle = '#5c7a4e'; g.font = '700 28px Nunito'; g.fillText(`MY ${new Date().getFullYear()} IN FIREFLIES`, W / 2, 120);
+  { const jh = 500, jw = jh * jar.width / jar.height; g.drawImage(jar, W / 2 - jw / 2, 160, jw, jh); }
+  g.fillStyle = '#2e2a22'; g.font = '700 150px Fraunces';
   g.fillText(String(y.total), W / 2, 820);
-  g.fillStyle = '#4d5f54'; g.font = 'italic 400 44px Fraunces'; g.fillText(`moments that made me glow`, W / 2, 885);
+  g.fillStyle = '#5e5648'; g.font = 'italic 400 44px Fraunces'; g.fillText(`moments that made me glow`, W / 2, 885);
   const parts = Object.entries(COLOURS).filter(([k]) => y.counts[k]);
   const colW = W / Math.max(parts.length, 1);
   parts.forEach(([k, label], i) => {
     const x = colW * i + colW / 2;
     g.fillStyle = HEX[k];
     g.beginPath(); g.arc(x, 985, 12, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#1f2e25'; g.font = '800 46px Nunito'; g.fillText(String(y.counts[k]), x, 1055);
-    g.fillStyle = '#8b9b90'; g.font = '700 24px Nunito'; g.fillText(label.toLowerCase(), x, 1093);
+    g.fillStyle = '#2e2a22'; g.font = '800 46px Nunito'; g.fillText(String(y.counts[k]), x, 1055);
+    g.fillStyle = '#9a8f7e'; g.font = '700 24px Nunito'; g.fillText(label.toLowerCase(), x, 1093);
   });
   const came = state.wishes.filter(w => w.came === true).length;
   const lines = [];
   if (y.brightestMonth) lines.push(`brightest month: ${MONTH[MONTHS3.indexOf(y.brightestMonth.month)]}`);
   if (came) lines.push(`${came} wish${came === 1 ? '' : 'es'} came true`);
-  g.fillStyle = '#4d5f54'; g.font = '600 46px Caveat';
+  g.fillStyle = '#5e5648'; g.font = '600 46px Caveat';
   g.fillText(lines.join('  ·  '), W / 2, 1190);
-  g.fillStyle = '#8b9b90'; g.font = '700 22px Nunito'; g.fillText('fireflies · made on my phone, kept on my phone', W / 2, 1290);
+  g.fillStyle = '#9a8f7e'; g.font = '700 22px Nunito'; g.fillText('fireflies · made on my phone, kept on my phone', W / 2, 1290);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob); state.urls.push(url);
   if (!$('cardPrev')) return;
