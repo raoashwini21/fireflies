@@ -24,6 +24,7 @@
     <img class="hero" src="art/hero.webp" alt="A glass jar of glowing fireflies with its cork lid lifted, a few fireflies drifting out">
     <h1>Fireflies</h1>
     <p class="lede">Every kind word, every small win, every moment you kept.<br>Let’s open your year.</p>
+    <input id="myName" class="namein" type="text" maxlength="30" autocomplete="given-name" placeholder="Your first name (optional)" aria-label="Your first name, optional">
     <label class="btn primary" for="pick">Open my jar <small>choose screenshots &amp; photos</small></label>
     <input id="pick" type="file" accept="image/*" multiple hidden>
     <button class="btn ghost" id="sampleBtn">Try a sample jar</button>
@@ -39,6 +40,7 @@
     <p class="lede" id="fillText">Reading each moment, right here on your phone.</p>
     <div class="bar"><i id="fillBar"></i></div>
     <p class="fine" id="fillTip">Only a few? Even 3 is enough. Grab any nice message from your phone right now and add it.</p>
+    <div class="yearpick" id="yearPick" hidden></div>
     <div class="row" id="fillDone" hidden>
       <label class="btn ghost small" for="pickMore">Add more</label>
       <input id="pickMore" type="file" accept="image/*" multiple hidden>

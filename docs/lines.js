@@ -1,21 +1,35 @@
-// Warm lines that play as each firefly is revealed, and the closing words for next year.
-// Written by hand, picked per moment, so nothing needs to leave the device.
+// Warm lines that play under each moment, and the closing words for next year.
+// Written by hand and picked per moment, so nothing needs to leave the device.
 import { hashStr } from './util.js';
 
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const LINES = {
+  // Someone we can name said something kind.
+  from: [
+    '{first} didn’t have to say this. They did.',
+    '{first} saw you. Keep that.',
+    'Read it twice. {first} meant every word.',
+    'From {first}, on a day you’ve probably forgotten.',
+    '{first} said it out loud, so you’d know.',
+  ],
   kind: [
     'Someone stopped scrolling just to tell you this.',
-    'You made someone’s day, and they came back to say so.',
     'Words like these don’t get typed for just anyone.',
     'Read it again. They meant every word.',
-    'This one is proof you’re doing it right.',
-    '{who} saw what you did. And said it out loud.',
+    'You kept this one for a reason.',
+    'This is what people see when they see you.',
+  ],
+  // Their own words: a post, a reply, a message they sent.
+  mine: [
+    'Your words, out in the world.',
+    'You said it out loud. That’s the brave part.',
+    'You hit send on this one{me}. Look at you.',
+    'Past you wrote this. Present you can be proud.',
   ],
   number: [
     '{number} {what}. That’s not luck, that’s you.',
-    '{number}. You did that.',
+    '{number}. You did that{me}.',
     'In {month}, {number} {what}. Small to them, huge to you.',
     'Numbers don’t flatter. This one was earned.',
   ],
@@ -35,39 +49,98 @@ const LINES = {
     'Keep this one close.',
     'Some moments don’t need words.',
     'This is what the year was really made of.',
-    'Of all the photos this year, you kept this one.',
-  ],
-  wish: [
-    'You wished for this. And then it happened.',
-    'Once it was just a wish. Now it’s a memory.',
-    'Past you would not believe this.',
+    'Of all the pictures this year, you kept this one.',
   ],
 };
 
-const fill = (t, f) => t
-  .replace('{who}', f.who || 'Someone')
+const fill = (t, f, me) => t
+  .replace('{first}', f.first || 'Someone')
+  .replace('{me}', me ? `, ${me}` : '')
   .replace('{number}', f.number?.raw || '')
-  .replace('{what}', f.number?.what && f.number.what !== '%' ? f.number.what : '')
+  .replace('{what}', f.number?.what || '')
   .replace('{month}', f.date ? MONTH[f.date.getUTCMonth()] : 'This year')
   .replace(/\s+([.,])/g, '$1').replace(/\s{2,}/g, ' ').trim();
 
 // Same moment always gets the same line, and lines that need missing details are skipped.
-export function lineFor(f) {
-  const pool = (LINES[f.wish ? 'wish' : f.kind] || LINES.kind).filter(t =>
-    (!t.includes('{who}') || f.who) && (!t.includes('{number}') || f.number) && (!t.includes('{month}') || f.date));
-  return fill(pool[hashStr(f.name + f.text) % pool.length], f);
+export function lineFor(f, me = '') {
+  const set = f.first && !['number', 'memory'].includes(f.kind) ? 'from' : f.mine && f.kind !== 'number' ? 'mine' : f.kind;
+  const pool = (LINES[set] || LINES.kind).filter(t =>
+    (!t.includes('{number}') || f.number) && (!t.includes('{month}') || f.date));
+  return fill(pool[hashStr(f.name + (f.quote || '')) % pool.length], f, me);
 }
 
 // The last screen: what this year proves, and what goes into next year's jar.
-export function closing(year, wishes) {
+export function closing(year, wishes, me = '') {
   const done = wishes.filter(w => w.came), waiting = wishes.filter(w => !w.came);
   const lines = [];
-  lines.push(`This year you caught ${year.total} firefl${year.total === 1 ? 'y' : 'ies'}.`);
+  lines.push(`${me ? `${me}, this` : 'This'} year you caught ${year.total} firefl${year.total === 1 ? 'y' : 'ies'}.`);
+  if (year.cheer.length) lines.push(`${year.cheer.length === 1 ? `${year.cheer[0].first} was` : `${year.cheer.slice(0, 3).map(p => p.first).join(', ').replace(/, ([^,]*)$/, ' and $1')} were`} cheering the whole way.`);
   if (done.length) lines.push(`${done.length} wish${done.length === 1 ? '' : 'es'} came true. That’s not a coincidence.`);
-  if (year.quietMonth) lines.push(`Even ${MONTH[MONTHS_SHORT.indexOf(year.quietMonth.month)]}, the quiet month, didn’t stop you.`);
-  lines.push(waiting.length
-    ? `Next year’s jar already has ${waiting.length} wish${waiting.length === 1 ? '' : 'es'} in it. You’ve done harder things than this.`
-    : 'Next year’s jar is empty. Go fill it.');
+  if (year.quietMonth) lines.push(`Even ${MONTH[year.quietMonth.m]}, the quiet month, didn’t stop you.`);
+  if (waiting.length) lines.push(`${waiting.length === 1 ? 'One wish is' : `${waiting.length} wishes are`} still on the way. You’ve done harder things than this.`);
   return { lines, nextJar: waiting.map(w => w.text) };
 }
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// ---------- affirmations, made from their own wishes ----------
+// Each wish is matched to a theme by its words; every theme has a line for "it came true",
+// a line for "not yet", and a present-tense line for next year's jar.
+const THEMES = [
+  ['audience', /\b(?:follower|audience|subscriber|newsletter|community|grow my|reach \d|viral|views|impressions)/i,
+    'You wished for people to listen, and they did. Your voice carries.',
+    'Your people are finding you, one post at a time. Keep showing up.',
+    'My voice is finding its people.'],
+  ['win', /\b(win|won|hackathon|prize|award|competition|contest|rank|top \d|first place)\b/i,
+    'You didn’t just take part. You won.',
+    'Every attempt is practice for the one you win. It’s coming.',
+    'I build boldly, and I’m ready to win.'],
+  ['ship', /\b(?:ship|launch|build|release|publish|finish|side project|app|product|website|book|write|blog|post|portfolio|channel|podcast)/i,
+    'You finish what you start, and you share it.',
+    'Started is the hardest part, and you’ve already started.',
+    'I finish what I start, and I share it with the world.'],
+  ['clients', /\b(?:client|customer|lead|sale|deal|freelanc|business|order|booking)/i,
+    'People trust you with their work. That trust is earned.',
+    'The right people are looking for exactly what you do.',
+    'The right people want to work with me.'],
+  ['career', /\b(?:job|role|promot|hired|offer|career|interview|raise|senior|lead|manager|switch)/i,
+    'You grew into it. Now it’s yours.',
+    'You’re already doing the work of the role you want. It will catch up.',
+    'I’m growing into the work I want, and it’s growing toward me.'],
+  ['voice', /\b(?:speak|talk|stage|conference|meetup|panel|webinar|present|teach)/i,
+    'Your story was worth the stage.',
+    'Your voice belongs in the room. Ask for the mic.',
+    'My story deserves a stage.'],
+  ['body', /\b(?:run|5k|10k|marathon|gym|fit|health|weight|yoga|walk|swim|cycle|sleep|steps|workout|strong)/i,
+    'Your body did that. Be proud of it.',
+    'Every step counts, even the slow ones.',
+    'I’m getting stronger, one day at a time.'],
+  ['learn', /\b(?:learn|course|certif|study|exam|degree|read|books|language|skill|class)/i,
+    'You chose to grow, and you did.',
+    'You’re learning even on the days it doesn’t feel like it.',
+    'I grow a little every day.'],
+  ['money', /\b(?:save|saving|money|debt|invest|income|revenue|mrr|earn|salary|pay off)/i,
+    'You built that, one careful decision at a time.',
+    'Steady beats sudden. You’re on your way.',
+    'I’m building something that lasts.'],
+  ['travel', /\b(?:travel|trip|visit|holiday|vacation|abroad|country|city|mountains|beach)/i,
+    'You went. You saw. You kept the memory.',
+    'The trip is still waiting for you. It isn’t going anywhere.',
+    'New places are waiting for me.'],
+  ['people', /\b(?:family|friend|kid|son|daughter|parent|mom|dad|partner|wedding|baby|meet|time with|call)/i,
+    'You made room for what matters most.',
+    'Love takes time, and you’re making it.',
+    'I make time for the people I love.'],
+];
+
+const themeOf = wish => THEMES.find(([, re]) => re.test(wish)) || null;
+
+export function affirmation(wish, came) {
+  const t = themeOf(wish);
+  if (t) return came ? t[2] : t[3];
+  return came ? 'You wished it. Then you did it. Remember that.' : 'Not yet isn’t never. It’s just not yet.';
+}
+
+// Present tense, first person: something to read every morning next year.
+export function jarLine(wish) {
+  const t = themeOf(wish);
+  return t ? t[4] : `“${wish.trim().replace(/[.!]+$/, '')}” is on its way to me.`;
+}

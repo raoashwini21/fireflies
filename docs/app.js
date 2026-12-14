@@ -1,7 +1,7 @@
 // Fireflies: read a year of small wins from screenshots, then tell it back as a story.
 // Everything happens in this tab. Nothing is uploaded and nothing is saved.
-import { catchFirefly, wrapYear, suggestForWish, COLOURS } from './engine.js';
-import { lineFor, closing } from './lines.js';
+import { catchFirefly, wrapYear, suggestForWish, rankForWish, wishMatches, COLOURS } from './engine.js';
+import { lineFor, closing, affirmation, jarLine } from './lines.js';
 
 const $ = id => document.getElementById(id);
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -12,7 +12,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const MAX_FILES = 300, MAX_BYTES = 25 * 1024 * 1024;
 
-const state = { flies: [], wishes: [], urls: [], slides: [], at: 0, busy: false };
+const state = { flies: [], wishes: [], urls: [], slides: [], at: 0, busy: false, year: null };
+const myName = () => ($('myName').value || '').trim().split(/\s+/)[0].replace(/^./, c => c.toUpperCase());
 
 // ---------- drifting fireflies in the background ----------
 (function glows() {
@@ -35,18 +36,25 @@ function ocr() {
   workerP ||= Tesseract.createWorker('eng', 1, {
     workerPath: 'vendor/tesseract/worker.min.js', corePath: 'vendor/tesseract/', langPath: 'vendor/lang',
     gzip: true, cacheMethod: 'none', workerBlobURL: false,
-  }).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '11', user_defined_dpi: '300' }); return w; });   // sparse text suits app screens
+  }).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '3', user_defined_dpi: '300' }); return w; });   // paragraphs keep each message together
   return workerP;
 }
 
-// Big phone screenshots read faster (and just as well) at a sensible size.
+// Big screenshots read faster (and just as well) at a sensible size. Dark mode is flipped to dark-on-light,
+// which the reader handles far better.
 async function forReading(file) {
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1500 / Math.max(bmp.width, bmp.height));
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+    const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4 * 37) { sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; }
+    if (sum / n < 110) { for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; } g.putImageData(px, 0, 0); }
     return c;
   } catch { return file; }
 }
@@ -61,12 +69,15 @@ async function catchAll(files) {
   let done = 0;
   for (const file of files) {
     $('fillText').textContent = `Reading moment ${done + 1} of ${files.length}, right here on your phone.`;
-    let text = '';
+    let read = { lines: [] };
     try {
-      const { data } = await worker.recognize(await forReading(file));
-      text = data.confidence >= 45 ? data.text : '';          // a photo of a sunset reads as noise: treat it as a memory
-    } catch { text = ''; }
-    const fly = catchFirefly(text, file.name, file.lastModified);
+      const img = await forReading(file);
+      const { data } = await worker.recognize(img, {}, { text: true, blocks: true });
+      const lines = []; let p = 0;
+      for (const b of data.blocks || []) for (const para of b.paragraphs) { p++; for (const l of para.lines) lines.push({ p, t: l.text.trim(), c: l.confidence, x: l.bbox.x0, r: l.bbox.x1, y: l.bbox.y0, h: l.bbox.y1 - l.bbox.y0 }); }
+      if (data.confidence >= 45) read = { lines, W: img.width || 0 };   // a photo of a sunset reads as noise: treat it as a memory
+    } catch { /* unreadable: still a memory */ }
+    const fly = catchFirefly(read, file.name, file.lastModified, myName());
     fly.url = URL.createObjectURL(file); state.urls.push(fly.url);
     state.flies.push(fly);
     done++;
@@ -78,7 +89,24 @@ async function catchAll(files) {
   $('fillTitle').textContent = `${state.flies.length} firefl${state.flies.length === 1 ? 'y' : 'ies'} caught`;
   $('fillText').textContent = state.flies.length < 3 ? 'Add a couple more for a fuller story, or carry on.' : 'Your jar is glowing. Ready when you are.';
   $('fillDone').hidden = false;
+  yearChoice();
 }
+
+// Screenshots from more than one year: let them choose which year this story is about.
+function yearChoice() {
+  const years = {};
+  for (const f of state.flies) if (f.date) years[f.date.getUTCFullYear()] = (years[f.date.getUTCFullYear()] || 0) + 1;
+  const ys = Object.keys(years).sort();
+  const box = $('yearPick');
+  if (ys.length < 2) { box.hidden = true; state.year = ys[0] || 'all'; return; }
+  if (state.year === null || (state.year !== 'all' && !years[state.year])) state.year = ys.at(-1);
+  box.hidden = false;
+  box.innerHTML = `<span>Your jar has moments from ${ys.join(' and ').replace(/ and (?=.* and )/g, ', ')}. Which story?</span>` +
+    ys.slice().reverse().map(y => `<button class="chip ${String(state.year) === y ? 'on' : ''}" data-y="${y}">Just ${y} · ${years[y]}</button>`).join('') +
+    `<button class="chip ${state.year === 'all' ? 'on' : ''}" data-y="all">All of them · ${state.flies.length}</button>`;
+  box.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { state.year = b.dataset.y; yearChoice(); }));
+}
+const inYear = () => !state.year || state.year === 'all' ? state.flies : state.flies.filter(f => f.date && String(f.date.getUTCFullYear()) === String(state.year));
 
 function flyIntoJar(kind) {
   const jar = document.querySelector('.jarbox').getBoundingClientRect();
@@ -127,26 +155,35 @@ $('skipWishes').addEventListener('click', () => startStory([]));
 $('startStory').addEventListener('click', () => startStory([...$('wishList').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean)));
 
 // ---------- the story ----------
-// Pick the moments to reveal: every colour gets a turn, then the warmest, in the order they happened.
+// Pick the moments to reveal: the warmest words first, every colour gets a turn, no repeats, then in the order they happened.
 function pickMoments(flies, max = 12) {
-  if (flies.length <= max) return [...flies].sort(byDate);
-  const chosen = new Set();
-  for (const k of Object.keys(COLOURS)) {
-    const best = flies.filter(f => f.kind === k).sort((a, b) => b.warmth - a.warmth)[0];
-    if (best) chosen.add(best);
+  const seen = new Set(), pool = [];
+  for (const f of [...flies].sort((a, b) => b.warmth - a.warmth)) {
+    const key = (f.quote || f.name).toLowerCase().replace(/[^a-z]/g, '').slice(0, 40);
+    if (seen.has(key)) continue; seen.add(key); pool.push(f);
   }
-  for (const f of [...flies].sort((a, b) => b.warmth - a.warmth)) { if (chosen.size >= max) break; chosen.add(f); }
+  if (pool.length <= max) return pool.sort(byDate);
+  const chosen = new Set();
+  for (const k of Object.keys(COLOURS)) { const best = pool.find(f => f.kind === k); if (best && (best.warmth >= 5 || k === 'number' || k === 'memory')) chosen.add(best); }
+  for (const f of pool) { if (chosen.size >= max) break; chosen.add(f); }
   return [...chosen].sort(byDate);
 }
 const byDate = (a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0);
-const when = d => d ? `${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}` : '';
+const when = d => d ? `${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}${state.year === 'all' ? ' ' + d.getUTCFullYear() : ''}` : '';
+const monthName = m => `${MONTH[m.m]}${state.year === 'all' ? ' ' + m.y : ''}`;
+const quoteHTML = f => f.quote ? `<blockquote class="quote">“${esc(f.quote)}”</blockquote>` : '';
 
 function startStory(wishTexts) {
-  const year = wrapYear(state.flies);
-  state.wishes = wishTexts.map(text => ({ text, came: null, fly: suggestForWish(text, state.flies) }));
+  const flies = inYear(), me = myName();
+  const year = wrapYear(flies);
+  const y0 = year.firstCaught?.date.getUTCFullYear(), y1 = year.lastCaught?.date.getUTCFullYear();
+  const span = state.year === 'all' && y0 && y1 && y0 !== y1 ? `${y0}–${y1}` : null;
+  const yearLabel = span || (state.year && state.year !== 'all' ? state.year : (year.lastCaught?.date.getUTCFullYear() || new Date().getFullYear()));
+  state.wishes = wishTexts.map(text => { const s = suggestForWish(text, flies); return { text, came: null, fly: s?.fly || null, suggested: !!s }; });
+  state.label = yearLabel; state.storyFlies = flies;
   const s = [];
   s.push(() => `
-    <div class="kicker">Your year, caught</div>
+    <div class="kicker">${me ? `${esc(me)}, your` : 'Your'} ${esc(yearLabel)}, caught</div>
     <img class="jarimg" src="art/jar-full.webp" alt="">
     <div class="big">${year.total}</div>
     <p class="say">firefl${year.total === 1 ? 'y' : 'ies'}. Each one a moment that made you glow.</p>
@@ -155,49 +192,68 @@ function startStory(wishTexts) {
     <div class="kicker">What lit up your year</div>
     <div class="split">${Object.entries(COLOURS).filter(([k]) => year.counts[k]).map(([k, label]) =>
       `<div><span class="dot" style="--c:${COLOUR[k]}"></span><b>${year.counts[k]}</b>${label.toLowerCase()}</div>`).join('')}</div>
+    ${year.cheer.length ? `<p class="say small">From ${year.cheer.length > 1 ? `${year.cheer.slice(0, -1).map(p => esc(p.first)).join(', ')} and ${esc(year.cheer.at(-1).first)}` : esc(year.cheer[0].first)}, and so many more.</p>` : ''}
     <p class="hand">Let’s look at them one by one…</p>`);
-  for (const f of pickMoments(state.flies)) {
+  for (const f of pickMoments(flies, wishTexts.length ? 8 : 12)) {
     s.push(() => `
-      <div class="when">${esc(when(f.date))}</div>
-      <figure class="moment" style="--c:${COLOUR[f.kind]}"><span class="tag">${esc(COLOURS[f.kind])}</span><img src="${f.url}" alt="A moment you saved"></figure>
-      <p class="say">${esc(lineFor(f))}</p>`);
+      <div class="when">${esc(when(f.date))}${f.first ? ` · from ${esc(f.first)}` : f.mine ? ' · you said' : ''}</div>
+      <figure class="moment ${f.quote ? 'withquote' : ''}" style="--c:${COLOUR[f.kind]}"><span class="tag">${esc(f.kind === 'number' && f.number ? `${f.number.raw} ${f.number.what}` : COLOURS[f.kind])}</span><img src="${f.url}" alt="A moment you saved"></figure>
+      ${quoteHTML(f)}
+      <p class="hand">${esc(lineFor(f, me))}</p>`);
   }
+  // ---------- the wishes: each one gets its own chapter, near the end ----------
+  const ws = [];
+  if (state.wishes.length) ws.push(() => `
+    <img class="hero small" src="art/wish.webp" alt="">
+    <div class="kicker">Your wishes</div>
+    <p class="say">You made ${state.wishes.length === 1 ? 'one wish' : `${state.wishes.length} wishes`} for this year.<br>Let’s see where ${state.wishes.length === 1 ? 'it' : 'they'} went.</p>`);
   for (const w of state.wishes) {
-    s.push(() => `
-      <div class="kicker">You wished for</div>
-      <div class="wishcard"><div class="w">“${esc(w.text)}”</div>${w.fly ? `<img src="${w.fly.url}" alt="A moment that might be this wish">` : ''}</div>
-      <p class="hand">${w.fly ? 'Is this the moment it came true?' : 'Did it come true?'}</p>
-      <div class="choice act">
-        <button class="btn primary small ${w.came === true ? 'picked' : ''}" data-wish="yes">It came true ✨</button>
-        <button class="btn ghost small ${w.came === false ? 'picked' : ''}" data-wish="no">Not yet</button>
-      </div>`);
-    s.at(-1).wish = w;
+    w.near = wishMatches(w.text, flies).slice(0, 3).map(x => x.f);
+    const slide = () => w.picking ? pickerHTML(w, flies) : w.came === true ? cameHTML(w) : w.came === false ? notYetHTML(w) : askHTML(w);
+    slide.wish = w; ws.push(slide);
   }
-  if (year.brightestMonth && year.brightestMonth.n >= 2) s.push(() => `
+  if (year.brightestMonth && year.brightestMonth.n >= 2) s.push(() => {
+    const ms = year.months.slice(-12), max = Math.max(...ms.map(m => m.n));
+    return `
     <div class="kicker">Your brightest month</div>
-    <div class="big">${MONTH[MONTHS3.indexOf(year.brightestMonth.month)]}</div>
-    <div class="months">${year.byMonth.map((n, i) => `<div class="${MONTHS3[i] === year.brightestMonth.month ? 'top' : ''}"><i style="height:${n ? 12 + (n / Math.max(...year.byMonth)) * 88 : 0}%"></i><span>${SHORT[i]}</span></div>`).join('')}</div>
-    <p class="say">${year.brightestMonth.n} firefl${year.brightestMonth.n === 1 ? 'y' : 'ies'} in one month. Something was clicking.</p>`);
+    <div class="big word">${esc(MONTH[year.brightestMonth.m])}</div>
+    <div class="months" style="grid-template-columns:repeat(${ms.length},1fr)">${ms.map(m => `<div class="${m.k === year.brightestMonth.k ? 'top' : ''}"><i style="height:${m.n ? 12 + (m.n / max) * 88 : 0}%"></i><span>${SHORT[m.m]}</span></div>`).join('')}</div>
+    <p class="say">${year.brightestMonth.n} firefl${year.brightestMonth.n === 1 ? 'y' : 'ies'} in ${esc(monthName(year.brightestMonth))}. Something was clicking.</p>`;
+  });
   if (year.quietMonth) s.push(() => `
     <img class="hero small wide" src="art/quiet.webp" alt="">
     <div class="kicker">The quiet month</div>
-    <p class="say">${MONTH[MONTHS3.indexOf(year.quietMonth.month)]} was quiet${year.quietMonth.n ? `, just ${year.quietMonth.n}` : ''}.<br>Quiet isn’t empty. You were growing roots.</p>`);
+    <p class="say">${esc(monthName(year.quietMonth))} was quiet${year.quietMonth.n ? `, just ${year.quietMonth.n}` : ''}.<br>Quiet isn’t empty. You were growing roots.</p>`);
   if (year.biggestNumber) s.push(() => `
     <div class="kicker">Your biggest number</div>
     <div class="big" style="color:var(--number)">${esc(year.biggestNumber.raw)}</div>
-    <p class="say">${esc(year.biggestNumber.what && year.biggestNumber.what !== '%' ? year.biggestNumber.what : '')}${year.biggestNumber.date ? ` · ${MONTH[year.biggestNumber.date.getUTCMonth()]}` : ''}</p>
+    <p class="say">${esc(year.biggestNumber.what)}${year.biggestNumber.date ? ` · ${MONTH[year.biggestNumber.date.getUTCMonth()]}` : ''}</p>
     <p class="hand">Small to them. Huge to you.</p>`);
   if (year.cheer.length) s.push(() => `
     <div class="kicker">The people who lit you up</div>
-    <div class="people">${year.cheer.map((p, i) => `<div><span style="--c:${Object.values(HEX)[i % 5]}">${esc(p.who)}</span><em>${p.n} firefl${p.n === 1 ? 'y' : 'ies'}</em></div>`).join('')}</div>
-    <p class="say">Some people saw you before you saw yourself.</p>`);
+    <div class="people">${year.cheer.map((p, i) => `<div><span style="--c:${Object.values(HEX)[i % 5]}">${esc(p.who)}</span><b>${esc(p.first)}</b><em>${p.n} firefl${p.n === 1 ? 'y' : 'ies'}</em></div>`).join('')}</div>
+    ${year.cheer[0].best?.quote ? `<blockquote class="quote small">“${esc(year.cheer[0].best.quote.slice(0, 120))}${year.cheer[0].best.quote.length > 120 ? '…' : ''}”<cite>${esc(year.cheer[0].first)}</cite></blockquote>` : ''}
+    <p class="say small">Some people saw you before you saw yourself.</p>`);
+  if (year.warmest && year.warmest.quote) s.push(() => `
+    <div class="kicker">If you keep only one</div>
+    <blockquote class="quote big">“${esc(year.warmest.quote)}”${year.warmest.first ? `<cite>${esc(year.warmest.first)}, ${esc(when(year.warmest.date))}</cite>` : year.warmest.date ? `<cite>${esc(when(year.warmest.date))}</cite>` : ''}</blockquote>
+    <p class="hand">Read this one on the hard days${me ? `, ${esc(me)}` : ''}.</p>`);
+  s.push(...ws);
   s.push(() => {
-    const c = closing(year, state.wishes.map(w => ({ text: w.text, came: w.came === true })));
+    const c = closing(year, state.wishes.map(w => ({ text: w.text, came: w.came === true })), me);
+    return `
+      <div class="kicker">${me ? `${esc(me)}, look` : 'Look'} what you did</div>
+      <p class="say">${c.lines.map(esc).join('<br>')}</p>`;
+  });
+  s.push(() => {
+    const aff = jarAffirmations();
     return `
       <img class="hero small" src="art/jar-next.webp" alt="">
       <div class="kicker">Next year’s jar</div>
-      ${c.nextJar.length ? `<ul class="nextlist">${c.nextJar.map(w => `<li>✦ ${esc(w)}</li>`).join('')}</ul>` : ''}
-      <p class="say">${c.lines.map(esc).join('<br>')}</p>`;
+      ${aff.length ? `<ul class="affirm">${aff.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <div class="row act"><button class="btn primary small" id="wallpaper">Save as my wallpaper</button></div>
+      <p class="fine act">Read these on the hard days. Saved to your phone only.</p>`
+      : `<p class="say">Your jar is empty and full of room.<br>What will you catch next?</p>`}`;
   });
   s.push(() => `
     <div class="kicker">Your year in one jar</div>
@@ -206,11 +262,85 @@ function startStory(wishTexts) {
       <button class="btn primary small" id="shareCard">Save my card</button>
       <button class="btn ghost small" id="again">Start over</button>
     </div>
-    <p class="fine act">The card shows only counts and colours. No screenshots, no names.</p>`);
-  state.slides = s; state.year = year; state.at = 0;
+    <p class="fine act">The card shows only counts and colours. No screenshots, no one else’s names.</p>`);
+  state.slides = s; state.yearData = year; state.at = 0;
   show('story'); render();
 }
 const MONTHS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function askHTML(w) {
+  return `
+    <div class="kicker">You wished for</div>
+    <div class="wishcard"><div class="w">“${esc(w.text)}”</div>${w.fly ? `<img src="${w.fly.url}" alt="A moment that might be this wish">` : ''}</div>
+    <p class="hand">${w.fly ? 'Is this the moment it came true?' : 'Did it come true?'}</p>
+    <div class="choice act">
+      ${w.fly ? `<button class="btn primary small" data-wish="yes">Yes, this one ✨</button><button class="btn ghost small" data-wish="pick">Pick another</button>`
+        : `<button class="btn primary small" data-wish="pick">Yes! I’ll show you</button>`}
+      <button class="btn ghost small" data-wish="no">Not yet</button>
+    </div>`;
+}
+function cameHTML(w) {
+  return `
+    <div class="kicker">You wished for it. It came true.</div>
+    <div class="wishcard came"><div class="w">“${esc(w.text)}”</div>${w.fly ? `<img src="${w.fly.url}" alt="The moment it came true">${w.fly.date ? `<p class="wq">${esc(when(w.fly.date))}</p>` : ''}` : ''}</div>
+    <p class="say affirm1">${esc(affirmation(w.text, true))}</p>
+    <button class="linkbtn act" data-wish="reset">change my answer</button>`;
+}
+function notYetHTML(w) {
+  const near = w.near.filter(f => f !== w.fly);
+  return `
+    <div class="kicker">Still on its way</div>
+    <div class="wishcard"><div class="w">“${esc(w.text)}”</div></div>
+    <p class="hand">You’re closer than you think.</p>
+    ${near.length ? `<div class="evidence">${near.map(f => `<img src="${f.url}" alt="">`).join('')}</div>
+      <p class="fine">${near.length === 1 ? 'This moment already points' : `These ${near.length} moments already point`} toward it.</p>` : ''}
+    <p class="say affirm1">${esc(affirmation(w.text, false))}</p>
+    <button class="linkbtn act" data-wish="reset">change my answer</button>`;
+}
+// Next year's jar: an affirmation for every wish still on its way, and one to keep for each that came true.
+function jarAffirmations() {
+  const seen = new Set(), out = [];
+  for (const w of [...state.wishes.filter(w => w.came !== true), ...state.wishes.filter(w => w.came === true)]) {
+    const t = jarLine(w.text); if (!seen.has(t)) { seen.add(t); out.push(t); }
+  }
+  return out.slice(0, 5);
+}
+async function drawWallpaper() {
+  await document.fonts.ready;
+  const W = 1080, H = 2340, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const jar = await loadImg('art/jar-next.webp');
+  g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
+  const warm = g.createRadialGradient(W / 2, 300, 50, W / 2, 300, 1100); warm.addColorStop(0, 'rgba(244,226,196,.95)'); warm.addColorStop(1, 'rgba(244,226,196,0)');
+  g.fillStyle = warm; g.fillRect(0, 0, W, H);
+  const sage = g.createRadialGradient(W / 2, H, 50, W / 2, H, 1000); sage.addColorStop(0, 'rgba(222,232,212,.9)'); sage.addColorStop(1, 'rgba(222,232,212,0)');
+  g.fillStyle = sage; g.fillRect(0, 0, W, H);
+  { const jh = 520, jw = jh * jar.width / jar.height; g.drawImage(jar, W / 2 - jw / 2, 560, jw, jh); }
+  g.textAlign = 'center';
+  g.fillStyle = '#8a6a3e'; g.font = '700 30px Nunito'; g.fillText(myName() ? `${myName().toUpperCase()}’S JAR` : 'MY JAR', W / 2, 1180);
+  const wrap = (t, max) => { const out = []; let line = ''; for (const word of t.split(' ')) { const tryL = line ? line + ' ' + word : word; if (g.measureText(tryL).width > max && line) { out.push(line); line = word; } else line = tryL; } if (line) out.push(line); return out; };
+  g.fillStyle = '#2e2a22'; g.font = 'italic 500 58px Cormorant';
+  let y = 1290;
+  for (const t of jarAffirmations()) { for (const l of wrap(t, 860)) { g.fillText(l, W / 2, y); y += 70; } y += 40; }
+  g.fillStyle = '#9a8f7e'; g.font = '700 24px Nunito'; g.fillText('fireflies', W / 2, H - 120);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'my-fireflies-wallpaper.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My jar for next year' }); return; } catch { /* closed */ } }
+  const url = URL.createObjectURL(blob); state.urls.push(url);
+  const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+}
+
+// Tap the moment a wish came true. The likeliest moments come first.
+function pickerHTML(w, flies) {
+  const ranked = rankForWish(w.text, flies), shown = ranked.slice(0, w.showAll ? ranked.length : 18);
+  return `
+    <div class="kicker">“${esc(w.text)}”</div>
+    <p class="hand">Tap the moment it came true</p>
+    <div class="picker act">${shown.map((f, i) => `<button class="pick" data-pick="${flies.indexOf(f)}" aria-label="Moment ${i + 1}"><img src="${f.url}" alt="" loading="lazy"></button>`).join('')}</div>
+    <div class="row act">
+      ${ranked.length > shown.length ? `<button class="btn ghost small" data-wish="all">Show all ${ranked.length}</button>` : ''}
+      <button class="btn ghost small" data-wish="back">Back</button>
+    </div>`;
+}
 
 function render() {
   const el = $('slide'), make = state.slides[state.at];
@@ -221,10 +351,20 @@ function render() {
   $('prev').hidden = state.at === 0;
   $('next').hidden = state.at === state.slides.length - 1;
   el.querySelectorAll('[data-wish]').forEach(b => b.addEventListener('click', () => {
-    make.wish.came = b.dataset.wish === 'yes';
-    render(); setTimeout(go.bind(null, 1), 450);
+    const w = make.wish, a = b.dataset.wish;
+    if (a === 'pick') { w.picking = true; render(); return; }
+    if (a === 'back') { w.picking = false; render(); return; }
+    if (a === 'all') { w.showAll = true; render(); return; }
+    if (a === 'reset') { w.came = null; render(); return; }
+    w.came = a === 'yes'; if (a === 'no' && w.suggested) w.fly = null;
+    render();
+  }));
+  el.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+    const w = make.wish; w.fly = state.storyFlies[+b.dataset.pick]; w.came = true; w.picking = false;
+    render();
   }));
   if ($('cardPrev')) drawCard();
+  if ($('wallpaper')) $('wallpaper').addEventListener('click', drawWallpaper);
   if ($('again')) $('again').addEventListener('click', reset);
 }
 function go(d) { const n = state.at + d; if (n >= 0 && n < state.slides.length) { state.at = n; render(); } }
@@ -236,7 +376,7 @@ addEventListener('keydown', e => { if (!$('story').classList.contains('on')) ret
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 async function drawCard() {
   await document.fonts.ready;
-  const y = state.year, W = 1080, H = 1350, c = document.createElement('canvas');
+  const y = state.yearData, W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H; const g = c.getContext('2d');
   const jar = await loadImg('art/jar-full.webp');
   g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
@@ -247,7 +387,7 @@ async function drawCard() {
   blush.addColorStop(0, 'rgba(222,232,212,.9)'); blush.addColorStop(1, 'rgba(222,232,212,0)');
   g.fillStyle = blush; g.fillRect(0, 0, W, H);
   g.textAlign = 'center';
-  g.fillStyle = '#5c7a4e'; g.font = '700 28px Nunito'; g.fillText(`MY ${new Date().getFullYear()} IN FIREFLIES`, W / 2, 120);
+  g.fillStyle = '#5c7a4e'; g.font = '700 28px Nunito'; g.fillText(`${myName() ? myName().toUpperCase() + '’S' : 'MY'} ${String(state.label).toUpperCase()} IN FIREFLIES`, W / 2, 120);
   { const jh = 500, jw = jh * jar.width / jar.height; g.drawImage(jar, W / 2 - jw / 2, 160, jw, jh); }
   g.fillStyle = '#2e2a22'; g.font = '600 170px Cormorant';
   g.fillText(String(y.total), W / 2, 820);
@@ -263,10 +403,11 @@ async function drawCard() {
   });
   const came = state.wishes.filter(w => w.came === true).length;
   const lines = [];
-  if (y.brightestMonth) lines.push(`brightest month: ${MONTH[MONTHS3.indexOf(y.brightestMonth.month)]}`);
+  if (y.brightestMonth) lines.push(`brightest month: ${MONTH[y.brightestMonth.m]}`);
   if (came) lines.push(`${came} wish${came === 1 ? '' : 'es'} came true`);
   g.fillStyle = '#5e5648'; g.font = '600 46px Caveat';
   g.fillText(lines.join('  ·  '), W / 2, 1190);
+  if (y.cheer.length) { g.fillStyle = '#9a8f7e'; g.font = 'italic 500 34px Cormorant'; g.fillText(`lit up by ${y.cheer.length === 5 ? 'so many' : y.cheer.length} kind ${y.cheer.length === 1 ? 'soul' : 'souls'}`, W / 2, 1240); }
   g.fillStyle = '#9a8f7e'; g.font = '700 22px Nunito'; g.fillText('fireflies · made on my phone, kept on my phone', W / 2, 1290);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob); state.urls.push(url);
@@ -282,7 +423,8 @@ async function drawCard() {
 // ---------- leave nothing behind ----------
 function reset() {
   state.urls.forEach(u => URL.revokeObjectURL(u));
-  Object.assign(state, { flies: [], wishes: [], urls: [], slides: [], at: 0, sample: false });
+  Object.assign(state, { flies: [], wishes: [], urls: [], slides: [], at: 0, sample: false, year: null });
+  $('yearPick').hidden = true;
   $('jarCount').textContent = '0'; $('fillBar').style.width = '0';
   show('welcome');
 }
