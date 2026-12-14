@@ -184,3 +184,23 @@ h1, h2, .big, .say, .jarcount, .wishcard .w { font-variant-numeric: lining-nums;
 .affirm { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; max-width: 360px; }
 .affirm li { font: italic 500 23px/1.3 Cormorant, serif; color: var(--ink); }
 .affirm li::before { content: '✦ '; color: var(--glow); font-style: normal; }
+
+/* Month by month: the brightest moment up front, the rest as tiles */
+.slide .moment { cursor: zoom-in; }
+.strip { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 340px; }
+.tile { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 2px var(--c, var(--line)), 0 3px 8px rgba(90, 70, 40, .12); cursor: zoom-in; }
+.tile img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.tile.more { font: 700 14px Nunito, sans-serif; color: var(--soft); box-shadow: 0 0 0 1.5px var(--line); }
+.moment img { max-height: 30vh; }
+
+/* Open a screenshot big */
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(30, 26, 20, .92); display: flex; align-items: center; justify-content: center; padding: 56px 12px 64px; }
+.lightbox[hidden] { display: none; }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.lightbox p { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; color: #f3e9d6; font: 600 20px Caveat, cursive; white-space: pre; }
+.lbbtn { position: absolute; background: rgba(255, 250, 240, .14); color: #fffaf0; border: 0; width: 44px; height: 44px; border-radius: 50%; font: 400 28px/1 Nunito, sans-serif; cursor: pointer; }
+.lbbtn[hidden] { display: none; }
+.lbclose { top: 12px; right: 12px; }
+.lbprev { left: 8px; top: 50%; transform: translateY(-50%); }
+.lbnext { right: 8px; top: 50%; transform: translateY(-50%); }
+.cardprev.tall { width: auto; height: min(52vh, 460px); border-radius: 18px; }

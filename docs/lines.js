@@ -144,3 +144,47 @@ export function jarLine(wish) {
   const t = themeOf(wish);
   return t ? t[4] : `“${wish.trim().replace(/[.!]+$/, '')}” is on its way to me.`;
 }
+
+// ---------- a hint, not a repeat ----------
+// The screenshot says it best, so the line under it only invites you to open it.
+const TEASE = {
+  from: [
+    '{first} had something to say about you.',
+    'A message from {first} worth reading twice.',
+    '{first} stopped to tell you something.',
+    'Open this one. {first} meant it.',
+  ],
+  kind: [
+    'Someone had kind words for you.',
+    'Words you saved for a reason.',
+    'Someone noticed. Open it.',
+    'A little light from someone else.',
+  ],
+  mine: [
+    'Something you said that day.',
+    'Your words, worth rereading.',
+    'You, putting yourself out there.',
+  ],
+  first: ['A first. Remember this one?', 'The first time for something.', 'Day one of something new.'],
+  ship: ['A win from {month}.', 'You made this happen.', 'Proof you finished something.'],
+  number: ['A number that was yours.', 'You grew here.', 'The kind of number you used to dream about.'],
+  memory: ['A moment you kept.', 'Just a picture. Never just a picture.', 'You wanted to remember this.'],
+};
+export function teaserFor(f) {
+  const set = f.first && !['number', 'memory'].includes(f.kind) ? 'from' : f.mine && f.kind !== 'number' ? 'mine' : f.kind;
+  const pool = TEASE[set] || TEASE.kind;
+  return fill(pool[hashStr(f.name + 't') % pool.length], f, '');
+}
+
+// One line for a month, from what happened in it.
+export function monthLine(m, flies) {
+  const people = [...new Set(flies.filter(f => f.first).map(f => f.first))];
+  const k = k2 => flies.filter(f => f.kind === k2).length;
+  if (flies.length === 1) return people[0] ? `Just one, and it was from ${people[0]}.` : 'Just one. It still counts.';
+  if (people.length >= 3) return `${people.slice(0, 2).join(', ')} and ${people.length - 2} more had your back.`;
+  if (people.length === 2) return `${people[0]} and ${people[1]} were cheering.`;
+  if (k('ship') + k('first') >= 2) return 'A month of firsts and finished things.';
+  if (k('number') >= 2) return 'The numbers moved this month.';
+  if (people.length === 1) return `${people[0]} was in your corner.`;
+  return flies.length >= 8 ? 'A full jar of a month.' : 'Small lights, all of them yours.';
+}

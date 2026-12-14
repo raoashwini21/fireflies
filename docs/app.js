@@ -1,7 +1,7 @@
 // Fireflies: read a year of small wins from screenshots, then tell it back as a story.
 // Everything happens in this tab. Nothing is uploaded and nothing is saved.
 import { catchFirefly, wrapYear, suggestForWish, rankForWish, wishMatches, COLOURS } from './engine.js';
-import { lineFor, closing, affirmation, jarLine } from './lines.js';
+import { lineFor, closing, affirmation, jarLine, teaserFor, monthLine } from './lines.js';
 
 const $ = id => document.getElementById(id);
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -155,23 +155,9 @@ $('skipWishes').addEventListener('click', () => startStory([]));
 $('startStory').addEventListener('click', () => startStory([...$('wishList').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean)));
 
 // ---------- the story ----------
-// Pick the moments to reveal: the warmest words first, every colour gets a turn, no repeats, then in the order they happened.
-function pickMoments(flies, max = 12) {
-  const seen = new Set(), pool = [];
-  for (const f of [...flies].sort((a, b) => b.warmth - a.warmth)) {
-    const key = (f.quote || f.name).toLowerCase().replace(/[^a-z]/g, '').slice(0, 40);
-    if (seen.has(key)) continue; seen.add(key); pool.push(f);
-  }
-  if (pool.length <= max) return pool.sort(byDate);
-  const chosen = new Set();
-  for (const k of Object.keys(COLOURS)) { const best = pool.find(f => f.kind === k); if (best && (best.warmth >= 5 || k === 'number' || k === 'memory')) chosen.add(best); }
-  for (const f of pool) { if (chosen.size >= max) break; chosen.add(f); }
-  return [...chosen].sort(byDate);
-}
 const byDate = (a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0);
 const when = d => d ? `${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}${state.year === 'all' ? ' ' + d.getUTCFullYear() : ''}` : '';
 const monthName = m => `${MONTH[m.m]}${state.year === 'all' ? ' ' + m.y : ''}`;
-const quoteHTML = f => f.quote ? `<blockquote class="quote">“${esc(f.quote)}”</blockquote>` : '';
 
 function startStory(wishTexts) {
   const flies = inYear(), me = myName();
@@ -193,14 +179,24 @@ function startStory(wishTexts) {
     <div class="split">${Object.entries(COLOURS).filter(([k]) => year.counts[k]).map(([k, label]) =>
       `<div><span class="dot" style="--c:${COLOUR[k]}"></span><b>${year.counts[k]}</b>${label.toLowerCase()}</div>`).join('')}</div>
     ${year.cheer.length ? `<p class="say small">From ${year.cheer.length > 1 ? `${year.cheer.slice(0, -1).map(p => esc(p.first)).join(', ')} and ${esc(year.cheer.at(-1).first)}` : esc(year.cheer[0].first)}, and so many more.</p>` : ''}
-    <p class="hand">Let’s look at them one by one…</p>`);
-  for (const f of pickMoments(flies, wishTexts.length ? 8 : 12)) {
-    s.push(() => `
-      <div class="when">${esc(when(f.date))}${f.first ? ` · from ${esc(f.first)}` : f.mine ? ' · you said' : ''}</div>
-      <figure class="moment ${f.quote ? 'withquote' : ''}" style="--c:${COLOUR[f.kind]}"><span class="tag">${esc(f.kind === 'number' && f.number ? `${f.number.raw} ${f.number.what}` : COLOURS[f.kind])}</span><img src="${f.url}" alt="A moment you saved"></figure>
-      ${quoteHTML(f)}
-      <p class="hand">${esc(lineFor(f, me))}</p>`);
+    <p class="hand">Let’s walk through it, month by month…</p>`);
+  // Every firefly gets seen: the year walked month by month, the brightest one up front, the rest a tap away.
+  const byMonth = new Map();
+  for (const f of [...flies].sort(byDate)) { const k = f.date ? f.date.getUTCFullYear() * 12 + f.date.getUTCMonth() : -1; if (!byMonth.has(k)) byMonth.set(k, []); byMonth.get(k).push(f); }
+  for (const [k, list] of byMonth) {
+    const star = [...list].sort((a, b) => (b.first ? 3 : 0) + b.warmth - (a.first ? 3 : 0) - a.warmth)[0];
+    const rest = list.filter(f => f !== star), shownRest = rest.slice(0, 11);
+    const label = k < 0 ? 'Undated' : `${MONTH[k % 12]}${state.year === 'all' ? ' ' + Math.floor(k / 12) : ''}`;
+    const slide = () => `
+      <div class="kicker">${esc(label)} · ${list.length} firefl${list.length === 1 ? 'y' : 'ies'}</div>
+      <figure class="moment act" data-open="0" style="--c:${COLOUR[star.kind]}"><span class="tag">${esc(star.kind === 'number' && star.number ? `${star.number.raw} ${star.number.what}` : COLOURS[star.kind])}</span><img src="${star.url}" alt="Your brightest moment of ${esc(label)}. Tap to open."></figure>
+      <p class="hand">${esc(teaserFor(star))}</p>
+      ${rest.length ? `<div class="strip act">${shownRest.map((f, i) => `<button class="tile" data-open="${i + 1}" style="--c:${COLOUR[f.kind]}" aria-label="Open moment ${i + 2}"><img src="${f.url}" alt="" loading="lazy"></button>`).join('')}${rest.length > shownRest.length ? `<button class="tile more" data-open="${shownRest.length + 1}">+${rest.length - shownRest.length}</button>` : ''}</div>` : ''}
+      <p class="say small">${esc(monthLine(k, list))}</p>`;
+    slide.gallery = [star, ...rest];
+    s.push(slide);
   }
+
   // ---------- the wishes: each one gets its own chapter, near the end ----------
   const ws = [];
   if (state.wishes.length) ws.push(() => `
@@ -251,18 +247,17 @@ function startStory(wishTexts) {
       <img class="hero small" src="art/jar-next.webp" alt="">
       <div class="kicker">Next year’s jar</div>
       ${aff.length ? `<ul class="affirm">${aff.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      <div class="row act"><button class="btn primary small" id="wallpaper">Save as my wallpaper</button></div>
-      <p class="fine act">Read these on the hard days. Saved to your phone only.</p>`
+      <p class="hand">These go on your wallpaper next.</p>`
       : `<p class="say">Your jar is empty and full of room.<br>What will you catch next?</p>`}`;
   });
   s.push(() => `
-    <div class="kicker">Your year in one jar</div>
-    <img class="cardprev" id="cardPrev" alt="Your shareable year card">
+    <div class="kicker">Your year, on your lock screen</div>
+    <img class="cardprev tall" id="cardPrev" alt="Your year as a phone wallpaper">
     <div class="row act">
-      <button class="btn primary small" id="shareCard">Save my card</button>
+      <button class="btn primary small" id="shareCard">Save wallpaper</button>
       <button class="btn ghost small" id="again">Start over</button>
     </div>
-    <p class="fine act">The card shows only counts and colours. No screenshots, no one else’s names.</p>`);
+    <p class="fine act">Only counts, colours and your own wishes. No screenshots, no one else’s names.</p>`);
   state.slides = s; state.yearData = year; state.at = 0;
   show('story'); render();
 }
@@ -364,51 +359,48 @@ function render() {
     render();
   }));
   if ($('cardPrev')) drawCard();
-  if ($('wallpaper')) $('wallpaper').addEventListener('click', drawWallpaper);
+  el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openLightbox(make.gallery, +b.dataset.open); }));
   if ($('again')) $('again').addEventListener('click', reset);
 }
 function go(d) { const n = state.at + d; if (n >= 0 && n < state.slides.length) { state.at = n; render(); } }
 $('next').addEventListener('click', () => go(1));
 $('prev').addEventListener('click', () => go(-1));
-addEventListener('keydown', e => { if (!$('story').classList.contains('on')) return; if (e.key === 'ArrowRight' || e.key === ' ') go(1); if (e.key === 'ArrowLeft') go(-1); });
+addEventListener('keydown', e => {
+  if (!$('lightbox').hidden) { if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowRight' && lb.i < lb.list.length - 1) { lb.i++; showLb(); } if (e.key === 'ArrowLeft' && lb.i > 0) { lb.i--; showLb(); } return; }
+  if (!$('story').classList.contains('on')) return; if (e.key === 'ArrowRight' || e.key === ' ') go(1); if (e.key === 'ArrowLeft') go(-1); });
 
-// ---------- the share card: counts and colours only ----------
+// ---------- the wallpaper: counts, colours and your own wishes ----------
+// Phone-shaped, with the top kept soft and empty for the lock-screen clock and the bottom clear for its buttons.
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 async function drawCard() {
   await document.fonts.ready;
-  const y = state.yearData, W = 1080, H = 1350, c = document.createElement('canvas');
+  const y = state.yearData, W = 1179, H = 2556, c = document.createElement('canvas');
   c.width = W; c.height = H; const g = c.getContext('2d');
   const jar = await loadImg('art/jar-full.webp');
-  g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
-  const warm = g.createRadialGradient(W / 2, -100, 50, W / 2, -100, 900);
-  warm.addColorStop(0, 'rgba(244,226,196,.95)'); warm.addColorStop(1, 'rgba(244,226,196,0)');
-  g.fillStyle = warm; g.fillRect(0, 0, W, H);
-  const blush = g.createRadialGradient(W, H, 50, W, H, 700);
-  blush.addColorStop(0, 'rgba(222,232,212,.9)'); blush.addColorStop(1, 'rgba(222,232,212,0)');
-  g.fillStyle = blush; g.fillRect(0, 0, W, H);
+  // Warm dusk at the top fading to ivory, sage at the very bottom.
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#f3dcb4'); sky.addColorStop(.32, '#f8ecd6'); sky.addColorStop(.7, '#faf6ee'); sky.addColorStop(1, '#e3ead6');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const glow = (x, yy, r, a) => { const gr = g.createRadialGradient(x, yy, 0, x, yy, r); gr.addColorStop(0, `rgba(255,214,120,${a})`); gr.addColorStop(.35, `rgba(240,196,90,${a * .45})`); gr.addColorStop(1, 'rgba(240,196,90,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, yy, r, 0, Math.PI * 2); g.fill(); };
+  // Fireflies drifting up out of the jar.
+  let seed = (y.total * 7919) % 233280; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) { const x = 160 + rnd() * (W - 320), yy = 820 + rnd() * 520, r = 10 + rnd() * 26; glow(x, yy, r * 2.6, .35 + rnd() * .45); g.fillStyle = 'rgba(255,240,190,.95)'; g.beginPath(); g.arc(x, yy, r * .16, 0, Math.PI * 2); g.fill(); }
+  glow(W / 2, 1380, 520, .28);
+  { const jh = 640, jw = jh * jar.width / jar.height; g.drawImage(jar, W / 2 - jw / 2, 1010, jw, jh); }
   g.textAlign = 'center';
-  g.fillStyle = '#5c7a4e'; g.font = '700 28px Nunito'; g.fillText(`${myName() ? myName().toUpperCase() + '’S' : 'MY'} ${String(state.label).toUpperCase()} IN FIREFLIES`, W / 2, 120);
-  { const jh = 500, jw = jh * jar.width / jar.height; g.drawImage(jar, W / 2 - jw / 2, 160, jw, jh); }
-  g.fillStyle = '#2e2a22'; g.font = '600 170px Cormorant';
-  g.fillText(String(y.total), W / 2, 820);
-  g.fillStyle = '#5e5648'; g.font = 'italic 500 48px Cormorant'; g.fillText(`moments that made me glow`, W / 2, 885);
+  g.fillStyle = '#2e2a22'; g.font = '700 132px Nunito'; g.fillText(String(y.total), W / 2, 1785);   // Cormorant's old-style 1 reads as I
+  g.fillStyle = '#5e5648'; g.font = 'italic 500 50px Cormorant'; g.fillText('moments that made me glow', W / 2, 1855);
+  // Colours as little dots with their counts.
   const parts = Object.entries(COLOURS).filter(([k]) => y.counts[k]);
-  const colW = W / Math.max(parts.length, 1);
-  parts.forEach(([k, label], i) => {
-    const x = colW * i + colW / 2;
-    g.fillStyle = HEX[k];
-    g.beginPath(); g.arc(x, 985, 12, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#2e2a22'; g.font = '800 46px Nunito'; g.fillText(String(y.counts[k]), x, 1055);
-    g.fillStyle = '#9a8f7e'; g.font = '700 24px Nunito'; g.fillText(label.toLowerCase(), x, 1093);
-  });
-  const came = state.wishes.filter(w => w.came === true).length;
-  const lines = [];
-  if (y.brightestMonth) lines.push(`brightest month: ${MONTH[y.brightestMonth.m]}`);
-  if (came) lines.push(`${came} wish${came === 1 ? '' : 'es'} came true`);
-  g.fillStyle = '#5e5648'; g.font = '600 46px Caveat';
-  g.fillText(lines.join('  ·  '), W / 2, 1190);
-  if (y.cheer.length) { g.fillStyle = '#9a8f7e'; g.font = 'italic 500 34px Cormorant'; g.fillText(`lit up by ${y.cheer.length === 5 ? 'so many' : y.cheer.length} kind ${y.cheer.length === 1 ? 'soul' : 'souls'}`, W / 2, 1240); }
-  g.fillStyle = '#9a8f7e'; g.font = '700 22px Nunito'; g.fillText('fireflies · made on my phone, kept on my phone', W / 2, 1290);
+  const gap = 170, x0 = W / 2 - (parts.length - 1) * gap / 2;
+  parts.forEach(([k, label], i) => { const x = x0 + i * gap; glow(x, 1930, 34, .5); g.fillStyle = HEX[k]; g.beginPath(); g.arc(x, 1930, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2e2a22'; g.font = '700 34px Nunito'; g.fillText(String(y.counts[k]), x, 1990); g.fillStyle = '#9a8f7e'; g.font = '700 20px Nunito'; g.fillText(label.toLowerCase(), x, 2020); });
+  // Their own wishes, as affirmations.
+  const aff = jarAffirmations().slice(0, 3);
+  g.fillStyle = '#5c7a4e'; g.font = 'italic 500 44px Cormorant';
+  aff.forEach((t, i) => g.fillText(fit(g, '✦ ' + t, W - 160), W / 2, 2110 + i * 62));
+  g.fillStyle = '#8a6a3e'; g.font = '700 22px Nunito';
+  g.fillText(`${myName() ? myName().toUpperCase() + '’S' : 'MY'} ${String(state.label).toUpperCase()} IN FIREFLIES`, W / 2, 2110 + aff.length * 62 + 40);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob); state.urls.push(url);
   if (!$('cardPrev')) return;
@@ -419,10 +411,31 @@ async function drawCard() {
     const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
   };
 }
+// Shrink a line until it fits.
+function fit(g, t, max) { let size = parseInt(g.font.match(/(\d+)px/)[1], 10); while (g.measureText(t).width > max && size > 26) { size -= 2; g.font = g.font.replace(/\d+px/, size + 'px'); } return t; }
+
+// ---------- open a screenshot big ----------
+const lb = { list: [], i: 0 };
+function openLightbox(list, i) { lb.list = list; lb.i = i; showLb(); $('lightbox').hidden = false; $('lbClose').focus(); }
+function showLb() {
+  const f = lb.list[lb.i]; if (!f) return;
+  $('lbImg').src = f.url;
+  $('lbCap').textContent = [f.date ? `${f.date.getUTCDate()} ${MONTH[f.date.getUTCMonth()]}` : '', f.first ? `from ${f.first}` : ''].filter(Boolean).join(' · ') + (lb.list.length > 1 ? `   ${lb.i + 1} / ${lb.list.length}` : '');
+  $('lbPrev').hidden = lb.i === 0; $('lbNext').hidden = lb.i === lb.list.length - 1;
+}
+const closeLb = () => { $('lightbox').hidden = true; $('lbImg').removeAttribute('src'); };
+$('lbClose').addEventListener('click', closeLb);
+$('lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox' || e.target.id === 'lbImg') closeLb(); });
+$('lbPrev').addEventListener('click', e => { e.stopPropagation(); lb.i--; showLb(); });
+$('lbNext').addEventListener('click', e => { e.stopPropagation(); lb.i++; showLb(); });
+{ let x0 = null; $('lightbox').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  $('lightbox').addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (dx < -50 && lb.i < lb.list.length - 1) { lb.i++; showLb(); } else if (dx > 50 && lb.i > 0) { lb.i--; showLb(); } }); }
 
 // ---------- leave nothing behind ----------
 function reset() {
   state.urls.forEach(u => URL.revokeObjectURL(u));
+  closeLb();
   Object.assign(state, { flies: [], wishes: [], urls: [], slides: [], at: 0, sample: false, year: null });
   $('yearPick').hidden = true;
   $('jarCount').textContent = '0'; $('fillBar').style.width = '0';
