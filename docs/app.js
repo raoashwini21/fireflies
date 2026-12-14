@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const SHORT = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const COLOUR = { kind: 'var(--kind)', number: 'var(--number)', first: 'var(--first)', ship: 'var(--ship)', memory: 'var(--memory)' };
-const HEX = { kind: '#ffcf5a', number: '#6fd6ff', first: '#ff8fb8', ship: '#8ee67a', memory: '#ffb27a' };
+const HEX = { kind: '#e6a531', number: '#3f9cc4', first: '#df6f97', ship: '#4f9e61', memory: '#e0844f' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const MAX_FILES = 300, MAX_BYTES = 25 * 1024 * 1024;
@@ -184,7 +184,7 @@ function startStory(wishTexts) {
     <p class="say">${MONTH[MONTHS3.indexOf(year.quietMonth.month)]} was quiet${year.quietMonth.n ? `, just ${year.quietMonth.n}` : ''}.<br>Quiet isn’t empty. You were growing roots.</p>`);
   if (year.biggestNumber) s.push(() => `
     <div class="kicker">Your biggest number</div>
-    <div class="big" style="color:#dff6ff;text-shadow:0 0 36px rgba(111,214,255,.6)">${esc(year.biggestNumber.raw)}</div>
+    <div class="big" style="color:var(--number)">${esc(year.biggestNumber.raw)}</div>
     <p class="say">${esc(year.biggestNumber.what && year.biggestNumber.what !== '%' ? year.biggestNumber.what : '')}${year.biggestNumber.date ? ` · ${MONTH[year.biggestNumber.date.getUTCMonth()]}` : ''}</p>
     <p class="hand">Small to them. Huge to you.</p>`);
   if (year.cheer.length) s.push(() => `
@@ -242,34 +242,36 @@ async function drawCard() {
   await document.fonts.ready;
   const y = state.year, W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H; const g = c.getContext('2d');
-  const [bg, jar] = await Promise.all([loadImg('art/bg-meadow.webp'), loadImg('art/jar.webp')]);
-  const s = Math.max(W / bg.width, H / bg.height);
-  g.drawImage(bg, (W - bg.width * s) / 2 + 200, H - bg.height * s, bg.width * s, bg.height * s);
-  const grad = g.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(34,12,28,.94)'); grad.addColorStop(.55, 'rgba(42,16,32,.7)'); grad.addColorStop(1, 'rgba(30,10,20,.8)');
-  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  const jar = await loadImg('art/jar.webp');
+  g.fillStyle = '#fbf7f1'; g.fillRect(0, 0, W, H);
+  const warm = g.createRadialGradient(W / 2, -100, 50, W / 2, -100, 900);
+  warm.addColorStop(0, 'rgba(255,226,186,.9)'); warm.addColorStop(1, 'rgba(255,226,186,0)');
+  g.fillStyle = warm; g.fillRect(0, 0, W, H);
+  const blush = g.createRadialGradient(W, H, 50, W, H, 700);
+  blush.addColorStop(0, 'rgba(247,222,234,.9)'); blush.addColorStop(1, 'rgba(247,222,234,0)');
+  g.fillStyle = blush; g.fillRect(0, 0, W, H);
   g.textAlign = 'center';
-  g.fillStyle = '#ffc65c'; g.font = '800 30px Nunito'; g.fillText(`MY ${new Date().getFullYear()} IN FIREFLIES`, W / 2, 120);
-  g.save(); g.shadowColor = 'rgba(255,170,60,.6)'; g.shadowBlur = 60; g.drawImage(jar, W / 2 - 260, 160, 520, 520); g.restore();
-  g.fillStyle = '#fff3d6'; g.font = '700 150px Fraunces'; g.shadowColor = 'rgba(255,190,80,.6)'; g.shadowBlur = 40;
-  g.fillText(String(y.total), W / 2, 830); g.shadowBlur = 0;
-  g.fillStyle = '#f3d9bd'; g.font = 'italic 400 44px Fraunces'; g.fillText(`moments that made me glow`, W / 2, 895);
+  g.fillStyle = '#c98a1e'; g.font = '700 28px Nunito'; g.fillText(`MY ${new Date().getFullYear()} IN FIREFLIES`, W / 2, 120);
+  g.drawImage(jar, W / 2 - 240, 170, 480, 480);
+  g.fillStyle = '#2b2320'; g.font = '700 150px Fraunces';
+  g.fillText(String(y.total), W / 2, 820);
+  g.fillStyle = '#5f534c'; g.font = 'italic 400 44px Fraunces'; g.fillText(`moments that made me glow`, W / 2, 885);
   const parts = Object.entries(COLOURS).filter(([k]) => y.counts[k]);
   const colW = W / Math.max(parts.length, 1);
   parts.forEach(([k, label], i) => {
     const x = colW * i + colW / 2;
-    g.fillStyle = HEX[k]; g.shadowColor = HEX[k]; g.shadowBlur = 24;
-    g.beginPath(); g.arc(x, 990, 14, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
-    g.fillStyle = '#fff4e3'; g.font = '800 46px Nunito'; g.fillText(String(y.counts[k]), x, 1060);
-    g.fillStyle = '#c9a88f'; g.font = '700 24px Nunito'; g.fillText(label.toLowerCase(), x, 1098);
+    g.fillStyle = HEX[k];
+    g.beginPath(); g.arc(x, 985, 12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2b2320'; g.font = '800 46px Nunito'; g.fillText(String(y.counts[k]), x, 1055);
+    g.fillStyle = '#9c8f86'; g.font = '700 24px Nunito'; g.fillText(label.toLowerCase(), x, 1093);
   });
   const came = state.wishes.filter(w => w.came === true).length;
   const lines = [];
   if (y.brightestMonth) lines.push(`brightest month: ${MONTH[MONTHS3.indexOf(y.brightestMonth.month)]}`);
   if (came) lines.push(`${came} wish${came === 1 ? '' : 'es'} came true`);
-  g.fillStyle = '#ffe9c4'; g.font = '600 46px Caveat';
+  g.fillStyle = '#5f534c'; g.font = '600 46px Caveat';
   g.fillText(lines.join('  ·  '), W / 2, 1190);
-  g.fillStyle = '#c9a88f'; g.font = '700 22px Nunito'; g.fillText('fireflies · made on my phone, kept on my phone', W / 2, 1290);
+  g.fillStyle = '#9c8f86'; g.font = '700 22px Nunito'; g.fillText('fireflies · made on my phone, kept on my phone', W / 2, 1290);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob); state.urls.push(url);
   if (!$('cardPrev')) return;
