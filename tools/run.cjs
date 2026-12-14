@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
     await p.screenshot({ path: `/tmp/ff-s${String(i).padStart(2, '0')}.jpg`, quality: 70, type: 'jpeg' });
     const yes = await p.$('[data-wish="yes"]');
     if (yes) { await yes.click(); await p.waitForTimeout(900); continue; }
-    if (i < n - 1) await p.click('#next', { position: { x: 200, y: 400 } });
+    if (i < n - 1) await p.click('#next', { position: { x: 200, y: 60 } });   // the middle now opens the screenshot
   }
   await p.waitForTimeout(1500); await p.screenshot({ path: '/tmp/ff-end.jpg', quality: 70, type: 'jpeg' });
   console.log('errors', errs); await b.close();
