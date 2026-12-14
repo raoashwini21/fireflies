@@ -1,6 +1,6 @@
-@font-face { font-family: Fraunces; src: url(fonts/fraunces-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
-@font-face { font-family: Fraunces; src: url(fonts/fraunces-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: Fraunces; src: url(fonts/fraunces-latin-400-italic.woff2) format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: Cormorant; src: url(fonts/cormorant-garamond-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: Cormorant; src: url(fonts/cormorant-garamond-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Cormorant; src: url(fonts/cormorant-garamond-latin-500-italic.woff2) format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
 @font-face { font-family: Caveat; src: url(fonts/caveat-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
@@ -34,8 +34,8 @@ body { font-family: Nunito, system-ui, sans-serif; color: var(--ink); background
 .screen.on { display: flex; animation: fadeUp .6s ease both; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-h1 { font: 700 56px/1 Fraunces, serif; letter-spacing: -.5px; color: var(--ink); }
-h2 { font: 700 30px/1.15 Fraunces, serif; color: var(--ink); }
+h1 { font: 600 68px/1 Cormorant, serif; letter-spacing: -.5px; color: var(--ink); }
+h2 { font: 600 36px/1.1 Cormorant, serif; color: var(--ink); }
 .lede { font-size: 17px; line-height: 1.55; color: var(--soft); max-width: 380px; }
 .fine { font-size: 13px; color: var(--dim); max-width: 340px; line-height: 1.5; }
 .hero { height: min(36vh, 320px); animation: bob 5s ease-in-out infinite; }
@@ -60,7 +60,7 @@ h2 { font: 700 30px/1.15 Fraunces, serif; color: var(--ink); }
 .catching { position: relative; display: flex; justify-content: center; height: min(36vh, 310px); }
 .jarbox { position: relative; height: 100%; }
 .jarbox .jar { height: 100%; display: block; animation: bob 5s ease-in-out infinite; }
-.jarcount { position: absolute; right: 4%; bottom: 6%; min-width: 58px; padding: 8px 12px; border-radius: 6px 14px 14px 6px; background: var(--kraft); color: #fffaf0; font: 700 26px Fraunces, serif; box-shadow: 0 6px 14px rgba(90, 70, 40, .2); transform: rotate(-4deg); }
+.jarcount { position: absolute; right: 4%; bottom: 6%; min-width: 58px; padding: 8px 12px; border-radius: 6px 14px 14px 6px; background: var(--kraft); color: #fffaf0; font: 600 28px Cormorant, serif; box-shadow: 0 6px 14px rgba(90, 70, 40, .2); transform: rotate(-4deg); }
 .bar { width: min(300px, 80%); height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--green); border-radius: 9px; transition: width .3s; }
 .flyer { position: fixed; z-index: 5; width: 40px; pointer-events: none; }
@@ -87,8 +87,8 @@ h2 { font: 700 30px/1.15 Fraunces, serif; color: var(--ink); }
 .slide.in > *:nth-child(4) { animation-delay: .44s; } .slide.in > *:nth-child(5) { animation-delay: .6s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .kicker { font: 700 12px Nunito; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); }
-.big { font: 700 80px/1 Fraunces, serif; color: var(--ink); }
-.say { font: italic 400 25px/1.4 Fraunces, serif; color: var(--ink); max-width: 400px; }
+.big { font: 600 100px/1 Cormorant, serif; color: var(--ink); }
+.say { font: italic 500 27px/1.35 Cormorant, serif; color: var(--ink); max-width: 400px; }
 .hand { font: 600 26px/1.2 Caveat, cursive; color: var(--soft); }
 .tap { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 0; right: 0; font-size: 11px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; animation: blink 2.4s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .35; } }
@@ -118,12 +118,10 @@ h2 { font: 700 30px/1.15 Fraunces, serif; color: var(--ink); }
 .people { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
 .people span { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font: 700 19px Nunito; color: #fffaf0; background: var(--c); box-shadow: 0 6px 14px rgba(90, 70, 40, .15); }
 .people em { display: block; font-style: normal; font-size: 12px; color: var(--soft); margin-top: 6px; }
-.words { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 380px; }
-.words span { padding: 8px 16px; border-radius: 99px; background: var(--paper); border: 1px solid var(--line); font: italic 400 21px Fraunces, serif; }
 
 /* Wishes in the story */
 .wishcard { width: min(360px, 92%); padding: 18px; border-radius: 6px; background: var(--paper); border: 1.5px dashed var(--kraft); box-shadow: var(--shadow); }
-.wishcard .w { font: italic 400 25px/1.3 Fraunces, serif; color: var(--ink); }
+.wishcard .w { font: italic 500 28px/1.3 Cormorant, serif; color: var(--ink); }
 .wishcard img { width: 70%; max-height: 22vh; object-fit: contain; border-radius: 10px; margin-top: 12px; }
 .choice { display: flex; gap: 10px; justify-content: center; }
 .choice .btn { min-width: 140px; }
@@ -135,9 +133,11 @@ h2 { font: 700 30px/1.15 Fraunces, serif; color: var(--ink); }
 .cardprev { width: min(280px, 70vw); border-radius: 10px; box-shadow: 0 18px 40px rgba(90, 70, 40, .2); }
 
 @media (min-width: 900px) {
-  h1 { font-size: 68px; }
-  .say { font-size: 28px; }
+  h1 { font-size: 80px; }
+  .say { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* Cormorant's old-style figures make 12 read like "I2"; use full-height numbers. */
+h1, h2, .big, .say, .jarcount, .wishcard .w { font-variant-numeric: lining-nums; }

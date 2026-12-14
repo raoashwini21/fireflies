@@ -249,9 +249,9 @@ async function drawCard() {
   g.textAlign = 'center';
   g.fillStyle = '#5c7a4e'; g.font = '700 28px Nunito'; g.fillText(`MY ${new Date().getFullYear()} IN FIREFLIES`, W / 2, 120);
   { const jh = 500, jw = jh * jar.width / jar.height; g.drawImage(jar, W / 2 - jw / 2, 160, jw, jh); }
-  g.fillStyle = '#2e2a22'; g.font = '700 150px Fraunces';
+  g.fillStyle = '#2e2a22'; g.font = '600 170px Cormorant';
   g.fillText(String(y.total), W / 2, 820);
-  g.fillStyle = '#5e5648'; g.font = 'italic 400 44px Fraunces'; g.fillText(`moments that made me glow`, W / 2, 885);
+  g.fillStyle = '#5e5648'; g.font = 'italic 500 48px Cormorant'; g.fillText(`moments that made me glow`, W / 2, 885);
   const parts = Object.entries(COLOURS).filter(([k]) => y.counts[k]);
   const colW = W / Math.max(parts.length, 1);
   parts.forEach(([k, label], i) => {
