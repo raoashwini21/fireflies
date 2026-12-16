@@ -23,7 +23,8 @@ function onScreen(img, fx, fy) {
   const [px, py] = getComputedStyle(img).objectPosition.split(' ').map(v => parseFloat(v) / 100);
   return { x: (W - dw) * px + fx * dw, y: (H - dh) * py + fy * dh };
 }
-const JAR = { sill: { mouth: [0.277, 0.515], body: [0.277, 0.68] } };   // measured on the windowsill painting
+// Where the fireflies rest on the night-hand painting: palm, fingertips, and one just landing.
+const REST = [[.43, .52], [.81, .535], [.575, .615], [.34, .647], [.516, .683]];
 const HAND = { fist: [0.52, 0.62], puff: [0.515, 0.575] };                // on the hand paintings
 
 // ---------- the little characters ----------
@@ -205,46 +206,38 @@ async function nightfall() {
   panel('night');
   music.chime('peak');
 }
-$('toKeep').addEventListener('click', async () => {
-  panel('keep'); sky.style.transition = 'opacity 1.6s'; sky.style.opacity = 0;
-  scene('bgSill');
-  await wait(900);
-  const sill = $('bgSill'), m = onScreen(sill, ...JAR.sill.body);
-  setTimeout(() => $('keepIn').focus({ preventScroll: true }), 400);
+$('toKeep').addEventListener('click', () => {
+  panel('keep');                                   // the night and the new stars stay
+  setTimeout(() => $('keepIn').focus({ preventScroll: true }), 500);
 });
 
 // ---------- 5. what you're keeping ----------
+// Each one arrives as a glowing firefly from somewhere in the night and waits in the air, ready to be carried.
+const KEEP_MAX = 5;
 $('keepForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const t = $('keepIn').value.trim(); if (!t || state.keep.length >= MAX) return;
+  const t = $('keepIn').value.trim(); if (!t || state.keep.length >= KEEP_MAX) return;
   $('keepIn').value = '';
-  const W = stage.clientWidth, H = stage.clientHeight, sill = $('bgSill');
-  const mouth = onScreen(sill, ...JAR.sill.mouth), body = onScreen(sill, ...JAR.sill.body);
-  const el = makeFly('keeper', t, W * .8, H * .46, 86);   // in through the window
-  el.style.opacity = 0;
-  requestAnimationFrame(() => { el.style.opacity = 1; });
-  state.keep.push({ text: t, el });
-  const k = state.keep.length;
+  const W = stage.clientWidth, H = stage.clientHeight, k = state.keep.length;
+  const from = [[-.1, .35], [1.1, .3], [-.1, .6], [1.1, .55], [.5, -.05]][k];
+  const el = makeFly('keeper', t, W * from[0], H * from[1], 70);
+  const spot = onScreen($('bgHandNight'), ...REST[k]);
+  state.keep.push({ text: t, el, spot });
   $('toEnd').disabled = false;
-  if (k >= MAX) { $('keepIn').disabled = true; $('keepIn').placeholder = ''; }
+  if (state.keep.length >= KEEP_MAX) { $('keepIn').disabled = true; $('keepIn').placeholder = ''; }
   music.chime('open');
-  await wait(900);
+  await wait(60);
   el.classList.add('landing');
-  // In they go: some settle inside, some perch on the rim.
-  // Each finds its own spot: three settle inside, two perch on the rim.
-  const jw = Math.abs(body.y - mouth.y) * 1.6;
-  const SEATS = [[-.18, .22], [.2, .02], [-.25, -.62], [.04, .36], [.24, -.62]];
-  const [sx, sy] = SEATS[k - 1];
-  place(el, body.x + sx * jw, body.y + sy * jw, .6);
-  await wait(2000);
-  el.querySelector('span').style.opacity = 0;
+  place(el, spot.x, spot.y - H * .05, .85);         // hovering just above where it will rest
+  setTimeout(() => el.querySelector('span')?.classList.add('quiet'), 2600);
   say(`Keeping: ${t}`);
 });
 $('toEnd').addEventListener('click', async () => {
-  flies.style.transition = 'opacity 1.2s'; flies.style.opacity = 0;
-  panel('end'); scene('bgHome');
-  const a = state.letgo.length, b = state.keep.length;
-  $('endSay').textContent = `They stay because they want to.`;
+  // They settle onto the open hand, and the painting takes over.
+  for (const f of state.keep) { f.el.style.transition = 'transform 1.6s cubic-bezier(.4,0,.2,1), opacity 1.4s ease .9s'; place(f.el, f.spot.x, f.spot.y, .7); f.el.style.opacity = 0; }
+  scene('bgHandNight'); sky.style.transition = 'opacity 2s'; sky.style.opacity = 0;
+  panel('end');
+  $('endSay').innerHTML = 'Let these light up<br>your 2027.';
   music.chime('peak');
 });
 
@@ -253,7 +246,7 @@ const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onlo
 $('saveWall').addEventListener('click', async () => {
   await document.fonts.ready;
   const W = 1179, H = 2556, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const home = await loadImg('art/home.webp');
+  const home = await loadImg('art/hand-night.webp');
   const s = Math.max(W / home.width, H / home.height), dw = home.width * s, dh = home.height * s;
   g.drawImage(home, (W - dw) / 2, H - dh, dw, dh);
   // Their new stars, up in the sky behind the clock.
@@ -265,10 +258,16 @@ $('saveWall').addEventListener('click', async () => {
   // What they're keeping, softly, in the sky above the jar.
   const keep = state.keep.map(k => k.text);
   g.textAlign = 'center'; g.shadowColor = 'rgba(3,18,22,.75)'; g.shadowBlur = 16;
-  g.fillStyle = 'rgba(253,243,220,.92)'; g.font = 'italic 500 46px Cormorant';
-  keep.slice(0, 3).forEach((k, i) => g.fillText(k, W * .4, H * .3 + i * 58));
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], 'fireflies-2027.png', { type: 'image/png' });
+  g.fillStyle = 'rgba(253,243,220,.95)'; g.font = '400 62px Warm';
+  g.fillText('Let these light up', W / 2, H * .27); g.fillText('my 2027.', W / 2, H * .27 + 78);
+  g.fillStyle = 'rgba(242,194,90,.95)'; g.font = '600 54px Caveat';
+  const list = keep.slice(0, 5).join('  ·  ');
+  const words2 = list.split('  ·  '), rows = []; let row = '';
+  for (const w of words2) { const t2 = row ? `${row}  ·  ${w}` : w; if (g.measureText(t2).width > W * .8 && row) { rows.push(row); row = w; } else row = t2; }
+  if (row) rows.push(row);
+  rows.slice(0, 3).forEach((r, i) => g.fillText(r, W / 2, H * .27 + 170 + i * 64));
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+  const file = new File([blob], 'fireflies-2027.jpg', { type: 'image/jpeg' });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My jar for 2027' }); return; } catch { /* closed */ } }
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -279,7 +278,7 @@ $('again').addEventListener('click', () => {
   Object.assign(state, { letgo: [], keep: [], stars: [], blown: false }); $('handTap').hidden = true;
   ['letIn', 'keepIn'].forEach(id => { $(id).disabled = false; $(id).value = ''; });
   $('letIn').placeholder = 'the 4am worrying'; $('keepIn').placeholder = 'my Sunday walks';
-  $('toBlow').disabled = true; $('toEnd').disabled = true;
+  $('toBlow').disabled = true; $('toEnd').disabled = true; sky.style.opacity = 1;
   $('useBreath').hidden = false; $('tapMode').hidden = false; $('breath').classList.remove('on');
   $('blowTitle').innerHTML = 'Now blow,<br>all at once.';
   scene('bgHandClosed'); panel('letgo');

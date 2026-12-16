@@ -19,10 +19,10 @@ const mode = process.argv[2] || 'tap';
     for (const [ms, n] of [[350, '3c-burst'], [900, '3d-flying'], [1600, '3e-spread'], [2500, '3f-high']]) { await p.waitForTimeout(ms); await shot(n); } }
   await p.waitForSelector('#night.on', { timeout: 40000 }); await p.waitForTimeout(2500); await shot('4-night');
   await p.click('#toKeep'); await p.waitForTimeout(1800);
-  for (const t of ['my Sunday walks', 'building in public', 'bedtime stories']) { await p.fill('#keepIn', t); await p.press('#keepIn', 'Enter'); await p.waitForTimeout(1300); if (t === 'my Sunday walks') await shot('5a-keep-flying'); }
+  for (const t of ['my Sunday walks', 'building in public', 'bedtime stories', 'my people']) { await p.fill('#keepIn', t); await p.press('#keepIn', 'Enter'); await p.waitForTimeout(1300); if (t === 'my Sunday walks') await shot('5a-keep-flying'); }
   await p.waitForTimeout(2500); await shot('5-keep');
   await p.click('#toEnd'); await p.waitForTimeout(3200); await shot('6-end');
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#saveWall')]);
-  await dl.saveAs(`/tmp/lg-${mode}-wall.png`);
+  await dl.saveAs(`/tmp/lg-${mode}-wall.jpg`);
   console.log(mode, 'errors', errs); await b.close();
 })();

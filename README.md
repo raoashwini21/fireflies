@@ -4,10 +4,10 @@
 
 **Try it:** https://raoashwini21.github.io/fireflies/
 
-1. Tell it what you're leaving behind. Each one becomes a tired little firefly in the meadow.
-2. **Blow on your phone** (or tap) and they float away, waving goodbye. Night falls, and each one becomes a star.
-3. Tell it what you're keeping. Those fireflies fly in through the window and settle in an open jar. The jar has no lid: they stay because they want to.
-4. Save your jar for the new year as a phone wallpaper.
+1. Tell it what you're leaving behind. The words drift into a closed hand.
+2. The hand opens to a dandelion. **Blow on your phone** (or tap) and every seed flies at once, carrying your words across the sky. Night falls, and each one becomes a star.
+3. Tell it what you're keeping. Each becomes a glowing firefly that comes to rest on your open hand.
+4. *Let these light up your 2027.* Save it as your lock-screen wallpaper.
 
 **Private by design:** everything happens in your browser. Nothing you type is stored or sent anywhere. If you allow the mic, it only measures how hard you blow; nothing is recorded.
 
