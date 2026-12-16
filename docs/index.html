@@ -20,7 +20,6 @@
   <img class="bg" id="bgNight" src="art/night.webp" alt="">
   <img class="bg" id="bgSill" src="art/sill.webp" alt="">
   <img class="bg" id="bgHome" src="art/home.webp" alt="">
-  <div class="jarglow" id="jarGlow" aria-hidden="true"></div>
   <div class="sky" id="sky" aria-hidden="true"></div>
   <div class="flies" id="flies"></div>
 
@@ -28,40 +27,31 @@
 
   <!-- 1. Welcome -->
   <section class="panel on" id="welcome">
-    <div class="kicker">Fireflies</div>
     <h1>Close your year<br>gently.</h1>
-    <p class="lede">Let go of what weighed on you.<br>Keep what made you glow.</p>
-    <img class="buddy bob" src="art/goodbye.webp" alt="A little firefly waving hello">
     <div class="bottom">
       <button class="btn" id="begin">Begin</button>
-      <p class="fine">Takes a minute. Nothing you type leaves your phone.</p>
     </div>
   </section>
 
   <!-- 2. Let go -->
   <section class="panel" id="letgo">
-    <div class="kicker">2026</div>
     <h2>What are you leaving behind?</h2>
-    <p class="lede">A worry, a habit, a weight. Up to five.</p>
     <form class="add" id="letForm" autocomplete="off">
       <input id="letIn" maxlength="40" placeholder="e.g. the 4am worrying" aria-label="Something you are leaving behind" enterkeyhint="done">
       <button class="btn small" type="submit">Add</button>
     </form>
     <div class="bottom">
       <button class="btn" id="toBlow" disabled>Let them go</button>
-      <p class="fine">Tap a firefly to take it back.</p>
     </div>
   </section>
 
   <!-- 3. Blow -->
   <section class="panel" id="blow">
-    <h2 id="blowTitle">Blow gently on your phone.</h2>
-    <p class="lede" id="blowSub">Your fireflies will float away.</p>
+    <h2 id="blowTitle">Blow gently<br>on your phone.</h2>
     <div class="bottom">
       <div class="breath" id="breath" aria-hidden="true"><i></i></div>
       <button class="btn" id="useBreath">🌬️ Use my breath</button>
-      <button class="link" id="tapMode">or tap each one to let it go</button>
-      <p class="fine" id="micNote">Your mic only listens for how hard you blow. Nothing is recorded.</p>
+      <button class="link" id="tapMode">or tap them</button>
     </div>
   </section>
 
@@ -69,21 +59,17 @@
   <section class="panel" id="night">
     <div class="bottom high">
       <p class="say" id="nightSay"></p>
-      <p class="hand">What you let go didn’t vanish.<br>It’s just far enough away now<br>that it can’t weigh on you.</p>
       <button class="btn" id="toKeep">Next</button>
     </div>
   </section>
 
   <!-- 5. Keep -->
   <section class="panel" id="keep">
-    <div class="kicker">2027</div>
-    <h2>And what are you keeping?</h2>
-    <p class="lede">A person, a habit, a feeling, a dream.</p>
+    <h2>What are you keeping?</h2>
     <form class="add" id="keepForm" autocomplete="off">
       <input id="keepIn" maxlength="40" placeholder="e.g. my Sunday walks" aria-label="Something you are keeping" enterkeyhint="done">
       <button class="btn small" type="submit">Keep</button>
     </form>
-    <ul class="kept" id="keptList"></ul>
     <div class="bottom">
       <button class="btn" id="toEnd" disabled>That’s my jar</button>
     </div>
@@ -91,9 +77,7 @@
 
   <!-- 6. Home -->
   <section class="panel" id="end">
-    <div class="kicker">Your jar for 2027</div>
     <p class="say" id="endSay"></p>
-    <p class="hand">The jar has no lid.<br>They stay because they want to.</p>
     <div class="bottom">
       <button class="btn" id="saveWall">Save as my wallpaper</button>
       <button class="link" id="again">start again</button>

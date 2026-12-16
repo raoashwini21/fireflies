@@ -1,6 +1,6 @@
 // Keeps Fireflies working offline. It caches only the app itself; nothing you type is ever stored.
 // Network first, so a new version shows up straight away; the cache is the fallback when offline.
-const V = 'fireflies-letgo-v1';
+const V = 'fireflies-letgo-v2';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'art/dusk.webp', 'art/night.webp', 'art/sill.webp', 'art/home.webp', 'art/tired.webp', 'art/goodbye.webp', 'art/keeper.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));

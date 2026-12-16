@@ -8,7 +8,7 @@ const stage = $('stage'), flies = $('flies'), sky = $('sky');
 const say = t => { $('live').textContent = t; };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 300) : ms));
-const MAX = 5;
+const MAX = 3;   // three is enough to feel, few enough to stay calm
 
 const state = { phase: 'welcome', letgo: [], keep: [], stars: [], released: 0 };
 
@@ -63,9 +63,10 @@ $('letForm').addEventListener('submit', e => {
   el.addEventListener('keydown', e2 => { if (e2.key === 'Enter' || e2.key === ' ') { e2.preventDefault(); onFlyTap(item); } });
   state.letgo.push(item);
   music.chime('soft');
+  setTimeout(() => el.querySelector('span')?.classList.add('quiet'), 2200);
   $('letIn').value = '';
   $('toBlow').disabled = false;
-  $('letIn').placeholder = state.letgo.length >= MAX ? 'That’s plenty to carry.' : 'Anything else?';
+  $('letIn').placeholder = state.letgo.length >= MAX ? '' : 'Anything else?';
   $('letIn').disabled = state.letgo.length >= MAX;
   say(`Added: ${t}`);
 });
@@ -93,9 +94,8 @@ $('useBreath').addEventListener('click', async () => {
     mic = { stream, an, buf: new Float32Array(an.fftSize), held: 0, cool: 0, last: performance.now() };
     music.duck(true);
     $('useBreath').hidden = true; $('breath').classList.add('on');
-    $('blowSub').textContent = 'Slow and steady, like blowing out a candle.';
     listen();
-  } catch { tapMode(); $('micNote').textContent = 'No mic? No problem. Tap each firefly to let it go.'; }
+  } catch { tapMode(); }
 });
 function listen() {
   if (!mic) return;
@@ -112,9 +112,7 @@ function listen() {
 function stopMic() { if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic = null; music.duck(false); }
 function tapMode() {
   $('useBreath').hidden = true; $('tapMode').hidden = true;
-  $('micNote').hidden = true;
-  $('blowTitle').textContent = 'Tap each one to let it go.';
-  $('blowSub').textContent = 'Take your time.';
+  $('blowTitle').textContent = 'Tap each one\nto let it go.';
 }
 $('tapMode').addEventListener('click', tapMode);
 
@@ -150,7 +148,6 @@ $('toKeep').addEventListener('click', async () => {
   scene('bgSill');
   await wait(900);
   const sill = $('bgSill'), m = onScreen(sill, ...JAR.sill.body);
-  const g = $('jarGlow'); g.style.left = m.x + 'px'; g.style.top = m.y + 'px'; g.style.opacity = .25;
   setTimeout(() => $('keepIn').focus({ preventScroll: true }), 400);
 });
 
@@ -166,9 +163,8 @@ $('keepForm').addEventListener('submit', async e => {
   requestAnimationFrame(() => { el.style.opacity = 1; });
   state.keep.push({ text: t, el });
   const k = state.keep.length;
-  $('keptList').insertAdjacentHTML('beforeend', `<li>${esc(t)}</li>`);
   $('toEnd').disabled = false;
-  if (k >= MAX) { $('keepIn').disabled = true; $('keepIn').placeholder = 'Your jar is full of light.'; }
+  if (k >= MAX) { $('keepIn').disabled = true; $('keepIn').placeholder = ''; }
   music.chime('open');
   await wait(900);
   el.classList.add('landing');
@@ -180,14 +176,13 @@ $('keepForm').addEventListener('submit', async e => {
   place(el, body.x + sx * jw, body.y + sy * jw, .6);
   await wait(2000);
   el.querySelector('span').style.opacity = 0;
-  $('jarGlow').style.opacity = Math.min(1, .25 + k * .16);
   say(`Keeping: ${t}`);
 });
 $('toEnd').addEventListener('click', async () => {
-  flies.style.transition = 'opacity 1.2s'; flies.style.opacity = 0; $('jarGlow').style.opacity = 0;
+  flies.style.transition = 'opacity 1.2s'; flies.style.opacity = 0;
   panel('end'); scene('bgHome');
   const a = state.letgo.length, b = state.keep.length;
-  $('endSay').textContent = `You let go of ${a === 1 ? 'one thing' : `${a} things`}. ${b === 1 ? 'One chose' : `${b} chose`} to stay.`;
+  $('endSay').textContent = `They stay because they want to.`;
   music.chime('peak');
 });
 
@@ -202,21 +197,14 @@ $('saveWall').addEventListener('click', async () => {
   // Their new stars, up in the sky behind the clock.
   for (const st of state.stars) {
     const x = W * (.08 + st.x * .84), y = H * (.05 + st.y * .55);
-    const r = g.createRadialGradient(x, y, 0, x, y, 26); r.addColorStop(0, 'rgba(255,251,232,1)'); r.addColorStop(.2, 'rgba(255,240,200,.75)'); r.addColorStop(1, 'rgba(242,194,90,0)');
-    g.fillStyle = r; g.beginPath(); g.arc(x, y, 26, 0, Math.PI * 2); g.fill();
+    const r = g.createRadialGradient(x, y, 0, x, y, 12); r.addColorStop(0, 'rgba(255,251,232,1)'); r.addColorStop(.3, 'rgba(255,245,215,.6)'); r.addColorStop(1, 'rgba(255,245,215,0)');
+    g.fillStyle = r; g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill();
   }
   // What they're keeping, softly, in the sky above the jar.
   const keep = state.keep.map(k => k.text);
-  const cx = W * .4, top = H * .275;
-  const halo = g.createRadialGradient(cx, top + 120, 20, cx, top + 120, 520); halo.addColorStop(0, 'rgba(7,29,34,.55)'); halo.addColorStop(1, 'rgba(7,29,34,0)');
-  g.fillStyle = halo; g.fillRect(0, top - 200, W, 640);
-  g.textAlign = 'center'; g.shadowColor = 'rgba(3,18,22,.7)'; g.shadowBlur = 18;
-  g.fillStyle = '#f2c25a'; g.font = '800 26px Nunito'; g.fillText('KEEPING IN 2027', cx, top);
-  g.fillStyle = '#fdf3dc'; g.font = 'italic 500 56px Cormorant';
-  const lines = []; let line = '';
-  for (const k of keep) { const t = line ? `${line}  ·  ${k}` : k; if (g.measureText(t).width > W * .6 && line) { lines.push(line); line = k; } else line = t; }
-  if (line) lines.push(line);
-  lines.slice(0, 4).forEach((l, i) => g.fillText(l, cx, top + 80 + i * 70));
+  g.textAlign = 'center'; g.shadowColor = 'rgba(3,18,22,.75)'; g.shadowBlur = 16;
+  g.fillStyle = 'rgba(253,243,220,.92)'; g.font = 'italic 500 46px Cormorant';
+  keep.slice(0, 3).forEach((k, i) => g.fillText(k, W * .4, H * .3 + i * 58));
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], 'fireflies-2027.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My jar for 2027' }); return; } catch { /* closed */ } }
@@ -225,13 +213,13 @@ $('saveWall').addEventListener('click', async () => {
 });
 
 $('again').addEventListener('click', () => {
-  stopMic(); flies.innerHTML = ''; sky.innerHTML = ''; flies.style.opacity = 1; sky.style.opacity = 1; $('keptList').innerHTML = '';
+  stopMic(); flies.innerHTML = ''; sky.innerHTML = ''; flies.style.opacity = 1; sky.style.opacity = 1;
   Object.assign(state, { letgo: [], keep: [], stars: [], released: 0 });
   ['letIn', 'keepIn'].forEach(id => { $(id).disabled = false; $(id).value = ''; });
-  $('letIn').placeholder = 'e.g. the 4am worrying'; $('keepIn').placeholder = 'e.g. my Sunday walks';
+  $('letIn').placeholder = 'the 4am worrying'; $('keepIn').placeholder = 'my Sunday walks';
   $('toBlow').disabled = true; $('toEnd').disabled = true;
-  $('useBreath').hidden = false; $('tapMode').hidden = false; $('micNote').hidden = false; $('breath').classList.remove('on');
-  $('blowTitle').textContent = 'Blow gently on your phone.'; $('blowSub').textContent = 'Your fireflies will float away.';
+  $('useBreath').hidden = false; $('tapMode').hidden = false; $('breath').classList.remove('on');
+  $('blowTitle').innerHTML = 'Blow gently<br>on your phone.';
   scene('bgDusk'); panel('letgo');
 });
 
