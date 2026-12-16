@@ -43,3 +43,16 @@ for s in (512, 192):
     k = chars['keeper']; sc = s * .86 / max(k.size); k = k.resize((round(k.width*sc), round(k.height*sc)), Image.LANCZOS)
     bg.paste(k, ((s - k.width)//2, (s - k.height)//2 + round(s*.02)), k); bg.save(OUT + f'icon-{s}.png')
 print({k: v.size for k, v in chars.items()})
+
+# The hand: closed, open with the dandelion, open with the bare stem. Same framing, so they cross-fade as one moment.
+for src, name in [('fc3143b7', 'hand-closed'), ('67f84f31', 'hand-open'), ('32daf9bb', 'hand-bare')]:
+    Image.open(U + src + '-image.png').convert('RGB').save(OUT + name + '.webp', quality=84, method=6)
+# The seed was painted on black: brightness becomes transparency, so the fine threads and the glow lift off cleanly.
+im = np.asarray(Image.open(U + 'ed3ce4d2-image.png').convert('RGB')).astype(np.float32) / 255
+alpha = np.clip((im.max(axis=2) - .03) / .97, 0, 1)
+rgb = np.clip(im / np.maximum(alpha, 1e-3)[..., None], 0, 1)
+seed = Image.fromarray(np.dstack([rgb * 255, alpha * 255]).astype(np.uint8), 'RGBA')
+bb = seed.getchannel('A').point(lambda v: 255 if v > 10 else 0).getbbox()
+seed = seed.crop((bb[0] - 10, bb[1] - 10, bb[2] + 10, bb[3] + 10)); s = 260 / max(seed.size)
+seed.resize((round(seed.width * s), round(seed.height * s)), Image.LANCZOS).save(OUT + 'seed.webp', quality=90, method=6)
+print('hand + seed done')

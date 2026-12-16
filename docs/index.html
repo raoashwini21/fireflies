@@ -17,12 +17,17 @@
 <div class="stage" id="stage">
   <!-- The scenes cross-fade into one another; the characters fly on top. -->
   <img class="bg on" id="bgDusk" src="art/dusk.webp" alt="">
+  <img class="bg" id="bgHandClosed" src="art/hand-closed.webp" alt="">
+  <img class="bg" id="bgHandOpen" src="art/hand-open.webp" alt="">
+  <img class="bg" id="bgHandBare" src="art/hand-bare.webp" alt="">
   <img class="bg" id="bgNight" src="art/night.webp" alt="">
   <img class="bg" id="bgSill" src="art/sill.webp" alt="">
   <img class="bg" id="bgHome" src="art/home.webp" alt="">
+  <div class="shade" aria-hidden="true"></div>
   <div class="sky" id="sky" aria-hidden="true"></div>
   <div class="flies" id="flies"></div>
 
+  <button class="handtap" id="handTap" aria-label="Let go" hidden></button>
   <button class="sound" id="soundBtn" aria-pressed="true" hidden>♪ on</button>
 
   <!-- 1. Welcome -->
@@ -36,22 +41,23 @@
   <!-- 2. Let go -->
   <section class="panel" id="letgo">
     <h2>What are you leaving behind?</h2>
+    <p class="lede">Hold it for a moment.</p>
     <form class="add" id="letForm" autocomplete="off">
       <input id="letIn" maxlength="40" placeholder="e.g. the 4am worrying" aria-label="Something you are leaving behind" enterkeyhint="done">
       <button class="btn small" type="submit">Add</button>
     </form>
     <div class="bottom">
-      <button class="btn" id="toBlow" disabled>Let them go</button>
+      <button class="btn" id="toBlow" disabled>I’m ready</button>
     </div>
   </section>
 
   <!-- 3. Blow -->
   <section class="panel" id="blow">
-    <h2 id="blowTitle">Blow gently<br>on your phone.</h2>
+    <h2 id="blowTitle">Breathe out<br>into your phone.</h2>
     <div class="bottom">
       <div class="breath" id="breath" aria-hidden="true"><i></i></div>
       <button class="btn" id="useBreath">🌬️ Use my breath</button>
-      <button class="link" id="tapMode">or tap them</button>
+      <button class="link" id="tapMode">or tap your hand</button>
     </div>
   </section>
 

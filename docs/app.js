@@ -10,7 +10,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 300) : ms));
 const MAX = 3;   // three is enough to feel, few enough to stay calm
 
-const state = { phase: 'welcome', letgo: [], keep: [], stars: [], released: 0 };
+const state = { phase: 'welcome', letgo: [], keep: [], stars: [], released: 0, open: false };
 
 // ---------- scenes ----------
 function scene(bgId) { document.querySelectorAll('.bg').forEach(b => b.classList.toggle('on', b.id === bgId)); }
@@ -24,6 +24,7 @@ function onScreen(img, fx, fy) {
   return { x: (W - dw) * px + fx * dw, y: (H - dh) * py + fy * dh };
 }
 const JAR = { sill: { mouth: [0.277, 0.515], body: [0.277, 0.68] } };   // measured on the windowsill painting
+const HAND = { fist: [0.52, 0.62], puff: [0.515, 0.575] };                // on the hand paintings
 
 // ---------- the little characters ----------
 function makeFly(kind, label, x, y, w = 78) {
@@ -46,37 +47,25 @@ const SPOTS = [[.26, .55], [.73, .52], [.5, .63], [.2, .71], [.78, .69]];
 // ---------- 1. welcome ----------
 $('begin').addEventListener('click', () => {
   music.start(); $('soundBtn').hidden = false;
-  panel('letgo'); setTimeout(() => $('letIn').focus({ preventScroll: true }), 700);
+  scene('bgHandClosed'); panel('letgo'); setTimeout(() => $('letIn').focus({ preventScroll: true }), 700);
 });
 
 // ---------- 2. what you're leaving ----------
 $('letForm').addEventListener('submit', e => {
   e.preventDefault();
   const t = $('letIn').value.trim(); if (!t || state.letgo.length >= MAX) return;
-  const W = stage.clientWidth, H = stage.clientHeight, used = state.letgo.map(f => f.spot);
-  const spot = SPOTS.findIndex((_, i) => !used.includes(i));
-  const [fx, fy] = SPOTS[spot];
-  const el = makeFly('tired', t, fx * W, H + 80, 88);
-  requestAnimationFrame(() => requestAnimationFrame(() => place(el, fx * W, fy * H)));
-  const item = { text: t, el, spot };
-  el.addEventListener('click', () => onFlyTap(item));
-  el.addEventListener('keydown', e2 => { if (e2.key === 'Enter' || e2.key === ' ') { e2.preventDefault(); onFlyTap(item); } });
-  state.letgo.push(item);
+  const H = stage.clientHeight, fist = onScreen($('bgHandClosed'), ...HAND.fist);
+  const w = document.createElement('div'); w.className = 'word'; w.textContent = t;
+  const top = H * .3; w.style.top = top + 'px'; w.style.setProperty('--fall', (fist.y - top) + 'px');
+  flies.append(w); setTimeout(() => w.remove(), 2400);
+  state.letgo.push({ text: t });
   music.chime('soft');
-  setTimeout(() => el.querySelector('span')?.classList.add('quiet'), 2200);
   $('letIn').value = '';
   $('toBlow').disabled = false;
   $('letIn').placeholder = state.letgo.length >= MAX ? '' : 'Anything else?';
   $('letIn').disabled = state.letgo.length >= MAX;
-  say(`Added: ${t}`);
+  say(`Holding: ${t}`);
 });
-function onFlyTap(item) {
-  if (state.phase === 'letgo') {           // take it back
-    item.el.style.opacity = 0; setTimeout(() => item.el.remove(), 600);
-    state.letgo.splice(state.letgo.indexOf(item), 1);
-    $('toBlow').disabled = !state.letgo.length; $('letIn').disabled = false;
-  } else if (state.phase === 'blow' && !item.gone) release(item);
-}
 $('toBlow').addEventListener('click', () => {
   panel('blow');
   if (!navigator.mediaDevices?.getUserMedia) tapMode();
@@ -106,31 +95,52 @@ function listen() {
   $('breath').style.setProperty('--b', Math.min(1, .2 + rms * 7).toFixed(2));
   mic.held = rms > 0.075 ? mic.held + dt : Math.max(0, mic.held - dt * 2);
   mic.cool -= dt;
-  if (mic.held > 0.22 && mic.cool <= 0) { const next = state.letgo.find(f => !f.gone); if (next) release(next); mic.held = 0; mic.cool = 0.9; }
+  if (mic.held > (state.open ? 0.22 : 0.4) && mic.cool <= 0) { mic.held = 0; mic.cool = 0.9; step(); if (!mic) return; }
   requestAnimationFrame(listen);
 }
 function stopMic() { if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic = null; music.duck(false); }
 function tapMode() {
-  $('useBreath').hidden = true; $('tapMode').hidden = true;
-  $('blowTitle').textContent = 'Tap each one\nto let it go.';
+  $('useBreath').hidden = true; $('tapMode').hidden = true; $('handTap').hidden = false;
+  $('blowTitle').textContent = 'Tap your hand\nto let go.';
 }
 $('tapMode').addEventListener('click', tapMode);
+$('handTap').addEventListener('click', () => step());
 
+// One step of letting go: open the hand, then release one seed at a time.
+function step() {
+  if (!state.open) { state.open = true; scene('bgHandOpen'); music.chime('open'); say('Your hand opens.'); return; }
+  const next = state.letgo.find(f => !f.gone); if (next) release(next);
+}
+
+function seed(x, y, label, w) {
+  const el = document.createElement('div'); el.className = 'seed';
+  el.style.setProperty('--w', w + 'px');
+  el.innerHTML = `<img src="art/seed.webp" alt="">${label ? `<span>${esc(label)}</span>` : ''}`;
+  el.style.transform = `translate(${x}px, ${y}px)`;
+  flies.append(el); return el;
+}
 async function release(item) {
   item.gone = true;
-  const W = stage.clientWidth, H = stage.clientHeight, el = item.el;
-  const img = el.querySelector('img'); img.src = 'art/goodbye.webp';
-  music.whoosh(); setTimeout(() => music.chime('soft'), 500);
-  const tx = W * (.14 + Math.random() * .72), ty = H * (.07 + Math.random() * .26);
-  await wait(450);
-  el.classList.add('going');
-  place(el, tx, ty, .16);
-  el.style.opacity = 0;
+  const W = stage.clientWidth, H = stage.clientHeight, puff = onScreen($('bgHandOpen'), ...HAND.puff);
+  music.whoosh();
+  // The seed with their words, and two little ones for company.
+  const tx = W * (.12 + Math.random() * .7), ty = H * (.06 + Math.random() * .24);
+  const main = seed(puff.x, puff.y, item.text, 62);
+  const extra = [seed(puff.x + 14, puff.y + 6, '', 30), seed(puff.x - 12, puff.y + 4, '', 24)];
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    main.classList.add('away'); main.style.transform = `translate(${tx}px, ${ty}px) scale(.4)`; main.style.opacity = 0;
+    extra.forEach((e, i) => { e.style.transform = `translate(${W * (.2 + Math.random() * .6)}px, ${H * (.05 + Math.random() * .3)}px) scale(.5)`; e.style.opacity = 0; e.style.transitionDuration = `${5 + i}s, 1.4s`; });
+  }));
+  setTimeout(() => music.chime('soft'), 700);
   state.stars.push({ x: tx / W, y: ty / H });
-  setTimeout(() => { const s = document.createElement('i'); s.className = 'star'; s.style.left = tx + 'px'; s.style.top = ty + 'px'; sky.append(s); el.remove(); }, reduced ? 300 : 2900);
+  setTimeout(() => { const s = document.createElement('i'); s.className = 'star'; s.style.left = tx + 'px'; s.style.top = ty + 'px'; sky.append(s); main.remove(); extra.forEach(e => e.remove()); }, reduced ? 300 : 4700);
   state.released++;
   say(`Let go: ${item.text}`);
-  if (state.released === state.letgo.length) { stopMic(); await wait(3600); nightfall(); }
+  if (state.released === state.letgo.length) {
+    stopMic(); $('handTap').hidden = true;
+    await wait(1600); scene('bgHandBare');
+    await wait(4200); nightfall();
+  }
 }
 
 // ---------- 4. night falls ----------
@@ -214,13 +224,13 @@ $('saveWall').addEventListener('click', async () => {
 
 $('again').addEventListener('click', () => {
   stopMic(); flies.innerHTML = ''; sky.innerHTML = ''; flies.style.opacity = 1; sky.style.opacity = 1;
-  Object.assign(state, { letgo: [], keep: [], stars: [], released: 0 });
+  Object.assign(state, { letgo: [], keep: [], stars: [], released: 0, open: false }); $('handTap').hidden = true;
   ['letIn', 'keepIn'].forEach(id => { $(id).disabled = false; $(id).value = ''; });
   $('letIn').placeholder = 'the 4am worrying'; $('keepIn').placeholder = 'my Sunday walks';
   $('toBlow').disabled = true; $('toEnd').disabled = true;
   $('useBreath').hidden = false; $('tapMode').hidden = false; $('breath').classList.remove('on');
-  $('blowTitle').innerHTML = 'Blow gently<br>on your phone.';
-  scene('bgDusk'); panel('letgo');
+  $('blowTitle').innerHTML = 'Breathe out<br>into your phone.';
+  scene('bgHandClosed'); panel('letgo');
 });
 
 // ---------- a music box, made right here (no files, nothing downloaded) ----------
