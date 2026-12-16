@@ -8,9 +8,9 @@ const stage = $('stage'), flies = $('flies'), sky = $('sky');
 const say = t => { $('live').textContent = t; };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 300) : ms));
-const MAX = 3;   // three is enough to feel, few enough to stay calm
+const MAX = 10;
 
-const state = { phase: 'welcome', letgo: [], keep: [], stars: [], released: 0, open: false };
+const state = { phase: 'welcome', letgo: [], keep: [], stars: [], blown: false };
 
 // ---------- scenes ----------
 function scene(bgId) { document.querySelectorAll('.bg').forEach(b => b.classList.toggle('on', b.id === bgId)); }
@@ -68,6 +68,7 @@ $('letForm').addEventListener('submit', e => {
 });
 $('toBlow').addEventListener('click', () => {
   panel('blow');
+  setTimeout(() => { scene('bgHandOpen'); music.chime('open'); }, 900);
   if (!navigator.mediaDevices?.getUserMedia) tapMode();
 });
 
@@ -95,51 +96,102 @@ function listen() {
   $('breath').style.setProperty('--b', Math.min(1, .2 + rms * 7).toFixed(2));
   mic.held = rms > 0.075 ? mic.held + dt : Math.max(0, mic.held - dt * 2);
   mic.cool -= dt;
-  if (mic.held > (state.open ? 0.22 : 0.4) && mic.cool <= 0) { mic.held = 0; mic.cool = 0.9; step(); if (!mic) return; }
+  mic.peak = Math.max(mic.peak || 0, rms);
+  if (mic.held > 0.3) { step(Math.min(2, mic.peak / .12)); return; }
   requestAnimationFrame(listen);
 }
 function stopMic() { if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic = null; music.duck(false); }
 function tapMode() {
   $('useBreath').hidden = true; $('tapMode').hidden = true; $('handTap').hidden = false;
-  $('blowTitle').textContent = 'Tap your hand\nto let go.';
+  $('blowTitle').textContent = 'Tap the dandelion\nto let it all go.';
 }
 $('tapMode').addEventListener('click', tapMode);
 $('handTap').addEventListener('click', () => step());
 
-// One step of letting go: open the hand, then release one seed at a time.
-function step() {
-  if (!state.open) { state.open = true; scene('bgHandOpen'); music.chime('open'); say('Your hand opens.'); return; }
-  const next = state.letgo.find(f => !f.gone); if (next) release(next);
+// One step of letting go: a single breath (or tap) blows the whole dandelion away at once.
+function step(strength = 1) {
+  if (state.blown) return;
+  state.blown = true;
+  stopMic(); $('handTap').hidden = true;
+  burst(strength);
 }
 
-function seed(x, y, label, w) {
-  const el = document.createElement('div'); el.className = 'seed';
-  el.style.setProperty('--w', w + 'px');
-  el.innerHTML = `<img src="art/seed.webp" alt="">${label ? `<span>${esc(label)}</span>` : ''}`;
-  el.style.transform = `translate(${x}px, ${y}px)`;
-  flies.append(el); return el;
+// ---------- the dandelion, blown ----------
+// Every seed is its own little flight: a push from your breath, a gust that changes as it rises,
+// a flutter that rocks it side to side, and a depth that makes near ones big and quick, far ones small and slow.
+const seedImg = new Image(); seedImg.src = 'art/seed.webp';
+async function burst(strength) {
+  const W = stage.clientWidth, H = stage.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  const puff = onScreen($('bgHandOpen'), ...HAND.puff), R = W * .12;
+  const cv = document.createElement('canvas'); cv.className = 'seeds'; cv.width = W * dpr; cv.height = H * dpr;
+  flies.append(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const push = Math.min(1.6, .75 + strength * .6);
+  const words = state.letgo.map(f => f.text);
+  const seeds = [];
+  const total = 46 + words.length;
+  for (let i = 0; i < total; i++) {
+    const word = i < words.length ? words[i] : null;
+    // Seeds with words start spread round the edge of the puff, so the words don't pile up.
+    const a = word ? (i / words.length) * Math.PI * 2 + rnd(-.2, .2) : rnd(0, Math.PI * 2), r = word ? R * rnd(.7, .95) : Math.sqrt(Math.random()) * R;
+    const z = word ? rnd(.85, 1.05) : rnd(.3, 1.25);                     // depth: near seeds are big and fast
+    const x = puff.x + Math.cos(a) * r, y = puff.y + Math.sin(a) * r * .9;
+    seeds.push({
+      word, x, y, z, a: rnd(-.4, .4), phase: rnd(0, 6.3), flutter: rnd(1.6, 3.2),
+      vx: (x - puff.x) * rnd(2, 4) * push + rnd(-140, 140),
+      vy: -rnd(260, 560) * push * (.6 + z * .5) + (y - puff.y) * 1.2,
+      rise: -rnd(14, 42) * (.6 + z * .4), drift: rnd(-48, 48),
+      delay: word ? .08 + (i / Math.max(1, words.length)) * .5 : rnd(0, .5), life: word ? rnd(7.5, 8.5) : rnd(5.5, 9), born: 0,
+    });
+  }
+  scene('bgHandBare');                 // the seeds leave the hand in the same breath
+  $('blow').classList.remove('on');    // and the words step aside so the sky is theirs
+  music.whoosh(); setTimeout(() => music.whoosh(), 260); setTimeout(() => music.chime('peak'), 900);
+  say('You let it all go.');
+  const t0 = performance.now(); let last = t0;
+  await new Promise(done => {
+    function frame(now) {
+      const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+      g.clearRect(0, 0, W, H);
+      let alive = 0;
+      for (const s of seeds) {
+        const age = t - s.delay; if (age < 0) { alive++; drawSeed(g, s, 1, 0); continue; }
+        if (age > s.life) continue; alive++;
+        // The breath fades fast; then the air takes over: a gentle lift and a wandering breeze.
+        const gust = Math.sin(t * .7 + s.y * .006) * 26 + Math.sin(t * 1.9 + s.phase) * 12;
+        const tx = s.drift + gust, ty = s.rise;
+        const k = 1 - Math.exp(-dt * (age < .6 ? 1.2 : 2.2));
+        s.vx += (tx - s.vx) * k; s.vy += (ty - s.vy) * k;
+        s.x += s.vx * dt * s.z; s.y += s.vy * dt * s.z;
+        s.a = Math.sin(t * s.flutter + s.phase) * .28 + s.vx * .0012;
+        const fadeIn = Math.min(1, age * 6), fadeOut = Math.min(1, (s.life - age) / 1.6);
+        drawSeed(g, s, Math.max(0, Math.min(fadeIn, fadeOut)), age);
+      }
+      if (alive && t < 11) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
+  });
+  // Where the seeds carrying their words came to rest, a star.
+  for (const s of seeds.filter(s => s.word)) {
+    const x = Math.max(W * .08, Math.min(W * .92, s.x)), y = Math.max(H * .05, Math.min(H * .38, s.y));
+    state.stars.push({ x: x / W, y: y / H });
+    const st = document.createElement('i'); st.className = 'star'; st.style.left = x + 'px'; st.style.top = y + 'px';
+    st.style.setProperty('--d', (Math.random() * 1.2).toFixed(2) + 's'); sky.append(st);
+  }
+  cv.remove();
+  nightfall();
 }
-async function release(item) {
-  item.gone = true;
-  const W = stage.clientWidth, H = stage.clientHeight, puff = onScreen($('bgHandOpen'), ...HAND.puff);
-  music.whoosh();
-  // The seed with their words, and two little ones for company.
-  const tx = W * (.12 + Math.random() * .7), ty = H * (.06 + Math.random() * .24);
-  const main = seed(puff.x, puff.y, item.text, 62);
-  const extra = [seed(puff.x + 14, puff.y + 6, '', 30), seed(puff.x - 12, puff.y + 4, '', 24)];
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    main.classList.add('away'); main.style.transform = `translate(${tx}px, ${ty}px) scale(.4)`; main.style.opacity = 0;
-    extra.forEach((e, i) => { e.style.transform = `translate(${W * (.2 + Math.random() * .6)}px, ${H * (.05 + Math.random() * .3)}px) scale(.5)`; e.style.opacity = 0; e.style.transitionDuration = `${5 + i}s, 1.4s`; });
-  }));
-  setTimeout(() => music.chime('soft'), 700);
-  state.stars.push({ x: tx / W, y: ty / H });
-  setTimeout(() => { const s = document.createElement('i'); s.className = 'star'; s.style.left = tx + 'px'; s.style.top = ty + 'px'; sky.append(s); main.remove(); extra.forEach(e => e.remove()); }, reduced ? 300 : 4700);
-  state.released++;
-  say(`Let go: ${item.text}`);
-  if (state.released === state.letgo.length) {
-    stopMic(); $('handTap').hidden = true;
-    await wait(1600); scene('bgHandBare');
-    await wait(4200); nightfall();
+function drawSeed(g, s, alpha, age) {
+  if (!seedImg.complete || alpha <= 0) return;
+  const w = 46 * s.z, h = w * seedImg.height / seedImg.width;
+  g.save(); g.globalAlpha = alpha * (s.z < .6 ? .75 : 1); g.translate(s.x, s.y); g.rotate(s.a);
+  g.drawImage(seedImg, -w / 2, -h * .3, w, h);
+  g.restore();
+  if (s.word && age < 3.2) {             // their words ride along for a moment, then let go too
+    g.save(); g.globalAlpha = alpha * Math.max(0, Math.min(1, (3.2 - age) / 1.2));
+    g.font = '600 20px Caveat'; g.textAlign = 'center'; g.fillStyle = '#fdf3dc';
+    g.shadowColor = 'rgba(3,18,22,.8)'; g.shadowBlur = 8; g.fillText(s.word, s.x, s.y + h * .75);
+    g.restore();
   }
 }
 
@@ -147,7 +199,7 @@ async function release(item) {
 async function nightfall() {
   scene('bgNight');
   $('blow').classList.remove('on');
-  await wait(1800);
+  await wait(2200);
   const n = state.letgo.length;
   $('nightSay').textContent = `Look up. ${n === 1 ? 'One new star' : `${n} new stars`}.`;
   panel('night');
@@ -224,12 +276,12 @@ $('saveWall').addEventListener('click', async () => {
 
 $('again').addEventListener('click', () => {
   stopMic(); flies.innerHTML = ''; sky.innerHTML = ''; flies.style.opacity = 1; sky.style.opacity = 1;
-  Object.assign(state, { letgo: [], keep: [], stars: [], released: 0, open: false }); $('handTap').hidden = true;
+  Object.assign(state, { letgo: [], keep: [], stars: [], blown: false }); $('handTap').hidden = true;
   ['letIn', 'keepIn'].forEach(id => { $(id).disabled = false; $(id).value = ''; });
   $('letIn').placeholder = 'the 4am worrying'; $('keepIn').placeholder = 'my Sunday walks';
   $('toBlow').disabled = true; $('toEnd').disabled = true;
   $('useBreath').hidden = false; $('tapMode').hidden = false; $('breath').classList.remove('on');
-  $('blowTitle').innerHTML = 'Breathe out<br>into your phone.';
+  $('blowTitle').innerHTML = 'Now blow,<br>all at once.';
   scene('bgHandClosed'); panel('letgo');
 });
 

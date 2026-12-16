@@ -11,12 +11,12 @@ const mode = process.argv[2] || 'tap';
   const shot = async n => p.screenshot({ path: `/tmp/lg-${mode}-${n}.jpg`, quality: 72, type: 'jpeg' });
   await p.goto('http://localhost:8770/?' + Date.now()); await p.waitForTimeout(1500); await shot('1-welcome');
   await p.click('#begin'); await p.waitForTimeout(1000);
-  for (const t of ['the 4am worrying', 'saying yes to everything', 'comparing myself']) { await p.fill('#letIn', t); await p.press('#letIn', 'Enter'); await p.waitForTimeout(500); }
+  for (const t of ['the 4am worrying', 'saying yes to everything', 'comparing myself', 'that one bad review', 'doom scrolling']) { await p.fill('#letIn', t); await p.press('#letIn', 'Enter'); await p.waitForTimeout(500); }
   await p.waitForTimeout(300); await shot('2-letgo-word'); await p.waitForTimeout(1500); await shot('2-letgo');
   await p.click('#toBlow'); await p.waitForTimeout(1000); await shot('3-blow');
   if (mode === 'mic') { await p.click('#useBreath'); await p.waitForTimeout(1600); await shot('3b-blowing'); }
-  else { await p.click('#tapMode'); await p.click('#handTap'); await p.waitForTimeout(2800); await shot('3b-open');
-    await p.click('#handTap'); await p.waitForTimeout(1800); await shot('3c-seed'); for (let i = 0; i < 2; i++) { await p.click('#handTap'); await p.waitForTimeout(900); } await p.waitForTimeout(3000); await shot('3d-bare'); }
+  else { await p.click('#tapMode'); await p.waitForTimeout(2000); await shot('3b-open'); await p.click('#handTap');
+    for (const [ms, n] of [[350, '3c-burst'], [900, '3d-flying'], [1600, '3e-spread'], [2500, '3f-high']]) { await p.waitForTimeout(ms); await shot(n); } }
   await p.waitForSelector('#night.on', { timeout: 40000 }); await p.waitForTimeout(2500); await shot('4-night');
   await p.click('#toKeep'); await p.waitForTimeout(1800);
   for (const t of ['my Sunday walks', 'building in public', 'bedtime stories']) { await p.fill('#keepIn', t); await p.press('#keepIn', 'Enter'); await p.waitForTimeout(1300); if (t === 'my Sunday walks') await shot('5a-keep-flying'); }
