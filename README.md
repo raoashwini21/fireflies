@@ -13,4 +13,4 @@
 
 Art painted for the project. Music made live in the browser. MIT licensed.
 
-The earlier screenshot-based version is kept at the `v1-screenshots` tag.
+The earlier screenshot-based version is kept on the `v1-screenshots` branch.
