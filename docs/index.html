@@ -3,103 +3,105 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fireflies · your year, caught in a jar</title>
-<meta name="description" content="Turn the screenshots of your small wins, kind words and favourite moments into a year in review. Everything stays on your device.">
-<meta name="theme-color" content="#faf6ee">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Fireflies · let go, keep glowing</title>
+<meta name="description" content="Close your year gently. Let go of what weighed on you, keep what made you glow. A one-minute ritual that stays on your phone.">
+<meta name="theme-color" content="#0e343a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="art/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="art/icon-192.png">
+<link rel="preload" as="image" href="art/dusk.webp">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="sky" aria-hidden="true"></div>
-<div class="grain" aria-hidden="true"></div>
-<div class="glows" id="glows" aria-hidden="true"></div>
+<div class="stage" id="stage">
+  <!-- The scenes cross-fade into one another; the characters fly on top. -->
+  <img class="bg on" id="bgDusk" src="art/dusk.webp" alt="">
+  <img class="bg" id="bgNight" src="art/night.webp" alt="">
+  <img class="bg" id="bgSill" src="art/sill.webp" alt="">
+  <img class="bg" id="bgHome" src="art/home.webp" alt="">
+  <div class="jarglow" id="jarGlow" aria-hidden="true"></div>
+  <div class="sky" id="sky" aria-hidden="true"></div>
+  <div class="flies" id="flies"></div>
 
-<main id="app">
+  <button class="sound" id="soundBtn" aria-pressed="true" hidden>♪ on</button>
 
   <!-- 1. Welcome -->
-  <section class="screen on" id="welcome">
-    <img class="hero" src="art/hero.webp" alt="A glass jar of glowing fireflies with its cork lid lifted, a few fireflies drifting out">
-    <h1>Fireflies</h1>
-    <p class="lede">Every kind word, every small win, every moment you kept.<br>Let’s open your year.</p>
-    <input id="myName" class="namein" type="text" maxlength="30" autocomplete="given-name" placeholder="Your first name (optional)" aria-label="Your first name, optional">
-    <label class="btn primary" for="pick">Open my jar <small>choose screenshots &amp; photos</small></label>
-    <input id="pick" type="file" accept="image/*" multiple hidden>
-    <button class="btn ghost" id="sampleBtn">Try a sample jar</button>
-    <p class="fine">🔒 Your screenshots never leave this device. Nothing is uploaded or saved.</p>
-  </section>
-
-  <!-- 2. Catching -->
-  <section class="screen" id="fill">
-    <div class="catching">
-      <div class="jarbox"><img class="jar" src="art/catching.webp" alt="Fireflies flying into an open glass jar"><span class="jarcount" id="jarCount">0</span></div>
-    </div>
-    <h2 id="fillTitle">Catching your fireflies…</h2>
-    <p class="lede" id="fillText">Reading each moment, right here on your phone.</p>
-    <div class="bar"><i id="fillBar"></i></div>
-    <p class="fine" id="fillTip">Only a few? Even 3 is enough. Grab any nice message from your phone right now and add it.</p>
-    <div class="yearpick" id="yearPick" hidden></div>
-    <div class="row" id="fillDone" hidden>
-      <label class="btn ghost small" for="pickMore">Add more</label>
-      <input id="pickMore" type="file" accept="image/*" multiple hidden>
-      <button class="btn primary" id="toWishes">That’s my year →</button>
+  <section class="panel on" id="welcome">
+    <div class="kicker">Fireflies</div>
+    <h1>Close your year<br>gently.</h1>
+    <p class="lede">Let go of what weighed on you.<br>Keep what made you glow.</p>
+    <img class="buddy bob" src="art/goodbye.webp" alt="A little firefly waving hello">
+    <div class="bottom">
+      <button class="btn" id="begin">Begin</button>
+      <p class="fine">Takes a minute. Nothing you type leaves your phone.</p>
     </div>
   </section>
 
-  <!-- 3. The ones that mattered -->
-  <section class="screen" id="picks">
-    <h2>Which ones meant the most?</h2>
-    <p class="lede">Tap up to 5. They become the heart of your story.</p>
-    <div class="pickgrid" id="pickGrid"></div>
-    <div class="row">
-      <button class="btn ghost" id="skipPicks">Skip</button>
-      <button class="btn primary" id="toFeel" disabled>Next →</button>
+  <!-- 2. Let go -->
+  <section class="panel" id="letgo">
+    <div class="kicker">2026</div>
+    <h2>What are you leaving behind?</h2>
+    <p class="lede">A worry, a habit, a weight. Up to five.</p>
+    <form class="add" id="letForm" autocomplete="off">
+      <input id="letIn" maxlength="40" placeholder="e.g. the 4am worrying" aria-label="Something you are leaving behind" enterkeyhint="done">
+      <button class="btn small" type="submit">Add</button>
+    </form>
+    <div class="bottom">
+      <button class="btn" id="toBlow" disabled>Let them go</button>
+      <p class="fine">Tap a firefly to take it back.</p>
     </div>
   </section>
 
-  <!-- 4. How each one felt -->
-  <section class="screen" id="feel">
-    <h2>How did each one feel?</h2>
-    <p class="lede">One tap is enough. Add a few words if you like.</p>
-    <div class="feellist" id="feelList"></div>
-    <button class="btn primary" id="feelDone">Next →</button>
-    <p class="fine">Your words stay in this tab. Nothing is saved.</p>
-  </section>
-
-  <!-- 5. Wishes -->
-  <section class="screen" id="wishes">
-    <img class="hero small" src="art/wish.webp" alt="A folded paper star with a firefly following it">
-    <h2>Before we look back…</h2>
-    <p class="lede">What did you wish for this year? Big or small.</p>
-    <div id="wishList" class="wishlist"></div>
-    <button class="btn ghost small" id="addWish">+ another wish</button>
-    <div class="row">
-      <button class="btn ghost" id="skipWishes">Skip</button>
-      <button class="btn primary" id="startStory">Open the jar ✨</button>
+  <!-- 3. Blow -->
+  <section class="panel" id="blow">
+    <h2 id="blowTitle">Blow gently on your phone.</h2>
+    <p class="lede" id="blowSub">Your fireflies will float away.</p>
+    <div class="bottom">
+      <div class="breath" id="breath" aria-hidden="true"><i></i></div>
+      <button class="btn" id="useBreath">🌬️ Use my breath</button>
+      <button class="link" id="tapMode">or tap each one to let it go</button>
+      <p class="fine" id="micNote">Your mic only listens for how hard you blow. Nothing is recorded.</p>
     </div>
   </section>
 
-  <!-- 4. The story -->
-  <section class="screen story" id="story" aria-live="polite">
-    <div class="pips" id="pips"></div>
-    <button class="sound" id="soundBtn" aria-pressed="true" aria-label="Music">♪ on</button>
-    <div class="slide" id="slide"></div>
-    <button class="tapzone back" id="prev" aria-label="Previous"></button>
-    <button class="tapzone next" id="next" aria-label="Next"></button>
+  <!-- 4. Night -->
+  <section class="panel" id="night">
+    <div class="bottom high">
+      <p class="say" id="nightSay"></p>
+      <p class="hand">What you let go didn’t vanish.<br>It’s just far enough away now<br>that it can’t weigh on you.</p>
+      <button class="btn" id="toKeep">Next</button>
+    </div>
   </section>
 
-</main>
+  <!-- 5. Keep -->
+  <section class="panel" id="keep">
+    <div class="kicker">2027</div>
+    <h2>And what are you keeping?</h2>
+    <p class="lede">A person, a habit, a feeling, a dream.</p>
+    <form class="add" id="keepForm" autocomplete="off">
+      <input id="keepIn" maxlength="40" placeholder="e.g. my Sunday walks" aria-label="Something you are keeping" enterkeyhint="done">
+      <button class="btn small" type="submit">Keep</button>
+    </form>
+    <ul class="kept" id="keptList"></ul>
+    <div class="bottom">
+      <button class="btn" id="toEnd" disabled>That’s my jar</button>
+    </div>
+  </section>
 
-<div class="lightbox" id="lightbox" hidden role="dialog" aria-label="Your moment">
-  <button class="lbbtn lbclose" id="lbClose" aria-label="Close">×</button>
-  <button class="lbbtn lbprev" id="lbPrev" aria-label="Previous moment">‹</button>
-  <img id="lbImg" alt="Your moment">
-  <button class="lbbtn lbnext" id="lbNext" aria-label="Next moment">›</button>
-  <p id="lbCap"></p>
+  <!-- 6. Home -->
+  <section class="panel" id="end">
+    <div class="kicker">Your jar for 2027</div>
+    <p class="say" id="endSay"></p>
+    <p class="hand">The jar has no lid.<br>They stay because they want to.</p>
+    <div class="bottom">
+      <button class="btn" id="saveWall">Save as my wallpaper</button>
+      <button class="link" id="again">start again</button>
+    </div>
+  </section>
 </div>
-<script src="vendor/tesseract/tesseract.min.js"></script>
+
+<p class="sr" id="live" aria-live="polite"></p>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 {
-  "name": "Fireflies",
+  "name": "Fireflies · let go, keep glowing",
   "short_name": "Fireflies",
-  "description": "Your year of small wins, kind words and favourite moments, caught in a jar. Everything stays on your device.",
+  "description": "Close your year gently. Let go of what weighed on you, keep what made you glow.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#2a1220",
-  "theme_color": "#2a1220",
+  "background_color": "#0e343a",
+  "theme_color": "#0e343a",
   "icons": [
-    { "src": "art/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "art/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "art/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "art/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

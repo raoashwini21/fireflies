@@ -1,16 +1,16 @@
-# Fireflies 🫙✨
+# Fireflies 🌙
 
-Turn your screenshots of small wins, kind words and favourite moments into a warm year-in-review jar.
+**Let go, keep glowing.** A one-minute ritual to close your year gently.
 
 **Try it:** https://raoashwini21.github.io/fireflies/
 
-- Drop in screenshots and photos. Fireflies reads them right on your phone and catches each one: kind words, numbers, firsts, things you shipped, memories.
-- Add the wishes you had for the year. Each one gets its own chapter: the moment it came true, or the moments already pointing toward it, with an affirmation made from your own words.
-- Keep next year’s jar as a phone wallpaper of affirmations.
-- Save a share card that shows only counts and colours, never your screenshots or anyone's name.
+1. Tell it what you're leaving behind. Each one becomes a tired little firefly in the meadow.
+2. **Blow on your phone** (or tap) and they float away, waving goodbye. Night falls, and each one becomes a star.
+3. Tell it what you're keeping. Those fireflies fly in through the window and settle in an open jar. The jar has no lid: they stay because they want to.
+4. Save your jar for the new year as a phone wallpaper.
 
-**Private by design:** everything runs in your browser. Nothing is uploaded, nothing is stored, and the page clears itself when you close the tab. The people in your screenshots are named only in your own story on your phone. The share card shows counts and colours, never anyone else’s name.
+**Private by design:** everything happens in your browser. Nothing you type is stored or sent anywhere. If you allow the mic, it only measures how hard you blow; nothing is recorded.
 
-Built as a small web app (works offline once loaded). Art painted for the project.
+Art painted for the project. Music made live in the browser. MIT licensed.
 
-MIT licensed.
+The earlier screenshot-based version is kept at the `v1-screenshots` tag.
