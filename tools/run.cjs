@@ -15,8 +15,8 @@ const mode = process.argv[2] || 'tap';
   await p.waitForTimeout(300); await shot('2-letgo-word'); await p.waitForTimeout(1500); await shot('2-letgo');
   await p.click('#toBlow'); await p.waitForTimeout(1000); await shot('3-blow');
   if (mode === 'mic') { await p.click('#useBreath'); await p.waitForTimeout(1600); await shot('3b-blowing'); }
-  else { await p.click('#tapMode'); await p.waitForTimeout(2000); await shot('3b-open'); await p.click('#handTap');
-    for (const [ms, n] of [[350, '3c-burst'], [900, '3d-flying'], [1600, '3e-spread'], [2500, '3f-high']]) { await p.waitForTimeout(ms); await shot(n); } }
+  else { await p.click('#tapMode'); await p.waitForTimeout(800); await shot('3b-closed'); await p.click('#handTap');
+    for (const [ms, n] of [[700, '3c-glow'], [450, '3c2-opening'], [550, '3d-open-burst'], [600, '3e-follow'], [900, '3f-sky'], [1500, '3g-high']]) { await p.waitForTimeout(ms); await shot(n); } }
   await p.waitForSelector('#night.on', { timeout: 40000 }); await p.waitForTimeout(2500); await shot('4-night');
   await p.click('#toKeep'); await p.waitForTimeout(1800);
   for (const t of ['my Sunday walks', 'building in public', 'bedtime stories', 'my people']) { await p.fill('#keepIn', t); await p.press('#keepIn', 'Enter'); await p.waitForTimeout(1300); if (t === 'my Sunday walks') await shot('5a-keep-flying'); }
