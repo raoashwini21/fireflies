@@ -109,3 +109,6 @@ h2 { margin: 0; font: 400 clamp(24px, 6.6vw, 28px)/1.25 Warm, Cormorant, serif; 
 .handtap { position: absolute; left: 10%; right: 10%; top: 45%; bottom: 22%; z-index: 4; background: none; border: 0; cursor: pointer; }
 
 .seeds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* A little more breathing room: the field sits lower under its question, and Next sits apart from the words. */
+#letForm { margin-top: 34px; }
+#toKeep { margin-top: 26px; }
