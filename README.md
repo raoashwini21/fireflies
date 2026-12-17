@@ -5,7 +5,7 @@
 **Try it:** https://raoashwini21.github.io/fireflies/
 
 1. Tell it what you're leaving behind. The words drift into a closed hand.
-2. The hand opens to a dandelion. **Blow on your phone** (or tap) and every seed flies at once, carrying your words across the sky. Night falls, and each one becomes a star.
+2. The hand opens to a dandelion. **Blow on your phone** (or tap) and every seed flies at once, carrying your words across the sky. Night falls, and they're gone.
 3. Tell it what you're keeping. Each becomes a glowing firefly that comes to rest on your open hand.
 4. *Let these light up your 2027.* Save it as your lock-screen wallpaper.
 

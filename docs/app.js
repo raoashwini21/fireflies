@@ -231,13 +231,6 @@ async function burst(strength) {
     }
     requestAnimationFrame(frame);
   });
-  // Where the seeds carrying their words came to rest, a star.
-  for (const s of seeds.filter(s => s.word)) {
-    const x = Math.max(W * .08, Math.min(W * .92, s.x)), y = Math.max(H * .05, Math.min(H * .38, s.y));
-    state.stars.push({ x: x / W, y: y / H });
-    const st = document.createElement('i'); st.className = 'star'; st.style.left = x + 'px'; st.style.top = y + 'px';
-    st.style.setProperty('--d', (Math.random() * 1.2).toFixed(2) + 's'); sky.append(st);
-  }
   cv.remove();
   nightfall();
 }
@@ -261,8 +254,7 @@ async function nightfall() {
   scene('bgNight');
   $('blow').classList.remove('on');
   await wait(2200);
-  const n = state.letgo.length;
-  $('nightSay').textContent = `Look up. ${n === 1 ? 'One new star' : `${n} new stars`}.`;
+  $('nightSay').textContent = 'They’re gone.';
   panel('night');
   music.chime('peak');
 }
@@ -309,12 +301,6 @@ $('saveWall').addEventListener('click', async () => {
   const home = await loadImg('art/hand-night.webp');
   const s = Math.max(W / home.width, H / home.height), dw = home.width * s, dh = home.height * s;
   g.drawImage(home, (W - dw) / 2, H - dh, dw, dh);
-  // Their new stars, up in the sky behind the clock.
-  for (const st of state.stars) {
-    const x = W * (.08 + st.x * .84), y = H * (.05 + st.y * .55);
-    const r = g.createRadialGradient(x, y, 0, x, y, 12); r.addColorStop(0, 'rgba(255,251,232,1)'); r.addColorStop(.3, 'rgba(255,245,215,.6)'); r.addColorStop(1, 'rgba(255,245,215,0)');
-    g.fillStyle = r; g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill();
-  }
   // What they're keeping, softly, in the sky above the jar.
   const keep = state.keep.map(k => k.text);
   g.textAlign = 'center'; g.shadowColor = 'rgba(3,18,22,.75)'; g.shadowBlur = 16;
