@@ -10,6 +10,16 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 300) : ms));
 const MAX = 10;
 
+// The words follow the calendar: around New Year it's about the year; any other time, about the days ahead.
+// (?date=2026-06-01 lets you preview another day.)
+const TODAY = (() => { const q = new URLSearchParams(location.search).get('date'); const d = q ? new Date(q + 'T12:00') : new Date(); return isNaN(d) ? new Date() : d; })();
+const YEAR_END = (TODAY.getMonth() === 11 && TODAY.getDate() >= 15) || (TODAY.getMonth() === 0 && TODAY.getDate() <= 15);
+const NEXT_YEAR = TODAY.getMonth() === 11 ? TODAY.getFullYear() + 1 : TODAY.getFullYear();
+const WORDS = YEAR_END
+  ? { welcome: 'Close your year<br>gently.', end: `Let these light up<br>your ${NEXT_YEAR}.`, wall: ['Let these light up', `my ${NEXT_YEAR}.`], file: `fireflies-${NEXT_YEAR}` }
+  : { welcome: 'Close this chapter<br>gently.', end: 'Let these light up<br>the days ahead.', wall: ['Let these light up', 'the days ahead.'], file: 'fireflies' };
+$('welcomeTitle').innerHTML = WORDS.welcome;
+
 const state = { phase: 'welcome', letgo: [], keep: [], stars: [], blown: false, p: 0, chimed: false, opening: false };
 
 // ---------- scenes ----------
@@ -289,7 +299,7 @@ $('toEnd').addEventListener('click', async () => {
   for (const f of state.keep) { f.el.style.transition = 'transform 1.6s cubic-bezier(.4,0,.2,1), opacity 1.4s ease .9s'; place(f.el, f.spot.x, f.spot.y, .7); f.el.style.opacity = 0; }
   scene('bgHandNight'); sky.style.transition = 'opacity 2s'; sky.style.opacity = 0;
   panel('end');
-  $('endSay').innerHTML = 'Let these light up<br>your 2027.';
+  $('endSay').innerHTML = WORDS.end;
   music.chime('peak');
 });
 
@@ -305,7 +315,7 @@ $('saveWall').addEventListener('click', async () => {
   const keep = state.keep.map(k => k.text);
   g.textAlign = 'center'; g.shadowColor = 'rgba(3,18,22,.75)'; g.shadowBlur = 16;
   g.fillStyle = 'rgba(253,243,220,.95)'; g.font = '400 62px Warm';
-  g.fillText('Let these light up', W / 2, H * .27); g.fillText('my 2027.', W / 2, H * .27 + 78);
+  g.fillText(WORDS.wall[0], W / 2, H * .27); g.fillText(WORDS.wall[1], W / 2, H * .27 + 78);
   g.fillStyle = 'rgba(242,194,90,.95)'; g.font = '600 54px Caveat';
   const list = keep.slice(0, 5).join('  ·  ');
   const words2 = list.split('  ·  '), rows = []; let row = '';
@@ -313,8 +323,8 @@ $('saveWall').addEventListener('click', async () => {
   if (row) rows.push(row);
   rows.slice(0, 3).forEach((r, i) => g.fillText(r, W / 2, H * .27 + 170 + i * 64));
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
-  const file = new File([blob], 'fireflies-2027.jpg', { type: 'image/jpeg' });
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My jar for 2027' }); return; } catch { /* closed */ } }
+  const file = new File([blob], `${WORDS.file}.jpg`, { type: 'image/jpeg' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Let these light up the days ahead' }); return; } catch { /* closed */ } }
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 });
