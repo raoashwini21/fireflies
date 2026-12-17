@@ -13,7 +13,7 @@ const mode = process.argv[2] || 'tap';
   await p.click('#begin'); await p.waitForTimeout(1000);
   for (const t of ['the 4am worrying', 'saying yes to everything', 'comparing myself', 'that one bad review', 'doom scrolling']) { await p.fill('#letIn', t); await p.press('#letIn', 'Enter'); await p.waitForTimeout(500); }
   await p.waitForTimeout(300); await shot('2-letgo-word'); await p.waitForTimeout(1500); await shot('2-letgo');
-  await p.click('#toBlow'); await p.waitForTimeout(1600); await shot('3-inhale'); await p.waitForTimeout(2400); await shot('3-blow');
+  await p.click('#toBlow'); await p.waitForTimeout(1600); await shot('3-inhale'); await p.waitForTimeout(3300); await shot('3-fade'); await p.waitForTimeout(2600); await shot('3-blow');
   if (mode === 'mic') { await p.waitForTimeout(600); await shot('3b-blowing'); await p.waitForTimeout(1500); await shot('3c-burst'); await p.waitForTimeout(2500); await shot('3d-full'); await p.waitForTimeout(3000); await shot('3e-soak'); }
   else { await p.click('#tapMode'); await p.waitForTimeout(800); await shot('3b-closed'); await p.click('#handTap');
     for (const [ms, n] of [[700, '3c-glow'], [450, '3c2-opening'], [550, '3d-open-burst'], [600, '3e-follow'], [900, '3f-sky'], [1500, '3g-high']]) { await p.waitForTimeout(ms); await shot(n); } }

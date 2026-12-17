@@ -79,20 +79,31 @@ $('toBlow').addEventListener('click', async () => {
   panel('blow');
   $('breath').classList.add('on', 'inhale');
   const ready = startMic();                        // ask for the mic now, while they breathe in
-  await wait(3400);
-  $('breath').classList.remove('inhale');
+  await wait(4200);                                // a full, unhurried breath in
   const ok = await ready;
   if (state.blown || state.opening) return;
-  if (ok) {
-    $('blowTitle').innerHTML = 'Now blow,<br>slowly.';
-    $('blowHow').textContent = 'Hold your phone close, like blowing out a candle.';
-    $('tapMode').hidden = false;
-    listen();
-  } else tapMode();
+  // The words fade out, rest a beat, and the next ones fade in.
+  await fadeWords(() => {
+    if (ok) {
+      $('blowTitle').innerHTML = 'Now blow,<br>slowly.';
+      $('blowHow').textContent = 'Hold your phone close, like blowing out a candle.';
+    } else tapMode();
+  });
+  $('breath').style.setProperty('--b', 1); $('breath').classList.remove('inhale');
+  if (ok) { $('tapMode').hidden = false; listen(); }
 });
 
 // ---------- 3. blow them away ----------
 let mic = null;
+async function fadeWords(change) {
+  const els = [$('blowTitle'), $('blowHow')];
+  els.forEach(e => { e.style.transition = 'opacity 1.1s ease'; e.style.opacity = 0; });
+  await wait(1400);
+  change();
+  await wait(250);
+  els.forEach(e => { e.style.opacity = 1; });
+  await wait(900);
+}
 async function startMic() {
   if (!navigator.mediaDevices?.getUserMedia) return false;
   try {
