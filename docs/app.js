@@ -75,6 +75,7 @@ $('letForm').addEventListener('submit', e => {
 });
 // A moment before letting go: breathe in while the ring fills, then blow.
 $('toBlow').addEventListener('click', async () => {
+  $('blowHow').innerHTML = 'You’ve carried these long enough.<br>Let’s set them free.';
   panel('blow');
   $('breath').classList.add('on', 'inhale');
   const ready = startMic();                        // ask for the mic now, while they breathe in
