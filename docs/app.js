@@ -73,14 +73,27 @@ $('letForm').addEventListener('submit', e => {
   $('letIn').disabled = state.letgo.length >= MAX;
   say(`Holding: ${t}`);
 });
-$('toBlow').addEventListener('click', () => {
+// A moment before letting go: breathe in while the ring fills, then blow.
+$('toBlow').addEventListener('click', async () => {
   panel('blow');
-  if (!navigator.mediaDevices?.getUserMedia) tapMode();
+  $('breath').classList.add('on', 'inhale');
+  const ready = startMic();                        // ask for the mic now, while they breathe in
+  await wait(3400);
+  $('breath').classList.remove('inhale');
+  const ok = await ready;
+  if (state.blown || state.opening) return;
+  if (ok) {
+    $('blowTitle').innerHTML = 'Now blow,<br>slowly.';
+    $('blowHow').textContent = 'Hold your phone close, like blowing out a candle.';
+    $('tapMode').hidden = false;
+    listen();
+  } else tapMode();
 });
 
 // ---------- 3. blow them away ----------
 let mic = null;
-$('useBreath').addEventListener('click', async () => {
+async function startMic() {
+  if (!navigator.mediaDevices?.getUserMedia) return false;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const ctx = music.context() || new (window.AudioContext || window.webkitAudioContext)();
@@ -89,10 +102,10 @@ $('useBreath').addEventListener('click', async () => {
     an.fftSize = 1024; src.connect(an);                 // never connected to the speakers, never recorded
     mic = { stream, an, buf: new Float32Array(an.fftSize), sum: 0, t: 0, last: performance.now() };
     music.duck(true);
-    $('useBreath').hidden = true; $('breath').classList.add('on');
-    listen();
-  } catch { tapMode(); }
-});
+    return true;
+  } catch { return false; }
+}
+$('useBreath').addEventListener('click', async () => { if (await startMic()) { $('useBreath').hidden = true; listen(); } });
 function listen() {
   if (!mic) return;
   const now = performance.now(), dt = (now - mic.last) / 1000; mic.last = now;
@@ -108,7 +121,9 @@ function listen() {
 }
 function stopMic() { if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic = null; music.duck(false); }
 function tapMode() {
+  stopMic(); $('breath').classList.remove('on');
   $('useBreath').hidden = true; $('tapMode').hidden = true; $('handTap').hidden = false;
+  $('blowHow').textContent = '';
   $('blowTitle').textContent = 'Tap your hand\nto let it all go.';
 }
 $('tapMode').addEventListener('click', tapMode);
@@ -149,33 +164,34 @@ async function burst(strength) {
   const cv = document.createElement('canvas'); cv.className = 'seeds'; cv.width = W * dpr; cv.height = H * dpr;
   flies.append(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const push = Math.min(1.6, .75 + strength * .6);
+  const push = Math.min(1.5, .7 + strength * .5);
   const words = state.letgo.map(f => f.text);
   const seeds = [];
-  const total = 64 + words.length;
+  const total = 70 + words.length;
   for (let i = 0; i < total; i++) {
     const word = i < words.length ? words[i] : null;
     // Seeds with words start spread round the edge of the puff, so the words don't pile up.
     const a = word ? (i / words.length) * Math.PI * 2 + rnd(-.2, .2) : rnd(0, Math.PI * 2), r = word ? R * rnd(.7, .95) : Math.sqrt(Math.random()) * R;
-    const z = word ? rnd(.85, 1.05) : rnd(.3, 1.25);                     // depth: near seeds are big and fast
+    // Depth: far seeds small and slow, near ones big, and a few drift right past the camera, soft and out of focus.
+    const z = word ? rnd(1, 1.15) : i % 11 === 0 ? rnd(2.2, 3.2) : rnd(.35, 1.4);
     const x = puff.x + Math.cos(a) * r, y = puff.y + Math.sin(a) * r * .9;
     seeds.push({
       word, x, y, z, a: rnd(-.4, .4), phase: rnd(0, 6.3), flutter: rnd(1.6, 3.2),
       // Seeds with words fan out in their own lanes so the words never sit on top of each other.
-      vx: word ? (((i + .5) / words.length) - .5) * 520 * push + rnd(-20, 20) : (x - puff.x) * rnd(2, 4) * push + rnd(-140, 140),
-      vy: -rnd(260, 560) * push * (.6 + z * .5) + (y - puff.y) * 1.2,
-      rise: word ? -(18 + (i % 3) * 12) : -rnd(14, 42) * (.6 + z * .4), drift: word ? (((i + .5) / words.length) - .5) * 60 : rnd(-48, 48),
-      delay: word ? .08 + (i / Math.max(1, words.length)) * .5 : (i < 30 ? rnd(0, .12) : rnd(.05, .5)), life: word ? rnd(7.5, 8.5) : rnd(5.5, 9), born: 0,
+      vx: word ? (((i + .5) / words.length) - .5) * 420 * push + rnd(-20, 20) : (x - puff.x) * rnd(2, 4) * push + rnd(-190, 190),
+      vy: -rnd(170, 360) * push * (.6 + Math.min(z, 1.4) * .4) + (y - puff.y) * 1.2,
+      rise: word ? -(10 + (i % 3) * 7) : -rnd(8, 26) * (.6 + Math.min(z, 1.4) * .4), drift: word ? (((i + .5) / words.length) - .5) * 50 : rnd(-60, 60),
+      delay: word ? .08 + (i / Math.max(1, words.length)) * .5 : (i < 30 ? rnd(0, .12) : rnd(.05, .6)), life: word ? rnd(11, 12.5) : z > 2 ? rnd(4, 6) : rnd(8, 13), born: 0,
     });
   }
   // Follow the seeds up: the hand slides away below, the sky opens above. No bare stem left behind.
   const hand = $('bgHandOpen'), up = $('bgDusk');
   $('bgHandClosed').style.opacity = 0;
-  hand.style.transition = 'transform 3.2s cubic-bezier(.45,0,.2,1), opacity 1s ease .15s';
+  hand.style.transition = 'transform 4.5s cubic-bezier(.45,0,.2,1), opacity 1.4s ease .2s';
   hand.style.transform = 'translateY(42%)'; hand.style.opacity = 0;
   up.style.transition = 'none'; up.style.transformOrigin = '50% 0'; up.style.transform = 'scale(1.95)'; up.style.opacity = 0;
   up.getBoundingClientRect();
-  up.style.transition = 'opacity 1.2s ease .1s, transform 3.6s cubic-bezier(.45,0,.2,1)';
+  up.style.transition = 'opacity 1.6s ease .1s, transform 6s cubic-bezier(.45,0,.2,1)';
   up.style.transform = 'scale(1.55)'; up.style.opacity = 1;
   $('blow').classList.remove('on');    // and the words step aside so the sky is theirs
   music.whoosh(); setTimeout(() => music.whoosh(), 260); setTimeout(() => music.chime('peak'), 900);
@@ -199,7 +215,7 @@ async function burst(strength) {
         const fadeIn = Math.min(1, age * 6), fadeOut = Math.min(1, (s.life - age) / 1.6);
         drawSeed(g, s, Math.max(0, Math.min(fadeIn, fadeOut)), age);
       }
-      if (alive && t < 11) requestAnimationFrame(frame); else done();
+      if (alive && t < 14) requestAnimationFrame(frame); else done();
     }
     requestAnimationFrame(frame);
   });
@@ -215,13 +231,14 @@ async function burst(strength) {
 }
 function drawSeed(g, s, alpha, age) {
   if (!seedImg.complete || alpha <= 0) return;
-  const w = 46 * s.z, h = w * seedImg.height / seedImg.width;
-  g.save(); g.globalAlpha = alpha * (s.z < .6 ? .75 : 1); g.translate(s.x, s.y); g.rotate(s.a);
+  const w = 64 * s.z, h = w * seedImg.height / seedImg.width;
+  g.save(); g.globalAlpha = alpha * (s.z < .6 ? .7 : s.z > 2 ? .55 : 1); g.translate(s.x, s.y); g.rotate(s.a);
+  if (s.z > 2) g.filter = 'blur(3px)';
   g.drawImage(seedImg, -w / 2, -h * .3, w, h);
   g.restore();
-  if (s.word && age < 3.2) {             // their words ride along for a moment, then let go too
-    g.save(); g.globalAlpha = alpha * Math.max(0, Math.min(1, (3.2 - age) / 1.2));
-    g.font = '600 20px Caveat'; g.textAlign = 'center'; g.fillStyle = '#fdf3dc';
+  if (s.word && age < 5.5) {             // their words ride along for a while, then let go too
+    g.save(); g.globalAlpha = alpha * Math.max(0, Math.min(1, (5.5 - age) / 2, (age - .7) / .6));   // appear once they've spread
+    g.font = '600 24px Caveat'; g.textAlign = 'center'; g.fillStyle = '#fdf3dc';
     g.shadowColor = 'rgba(3,18,22,.8)'; g.shadowBlur = 8; g.fillText(s.word, s.x, s.y + h * .75);
     g.restore();
   }
@@ -310,8 +327,8 @@ $('again').addEventListener('click', () => {
   ['letIn', 'keepIn'].forEach(id => { $(id).disabled = false; $(id).value = ''; });
   $('letIn').placeholder = 'the 4am worrying'; $('keepIn').placeholder = 'my Sunday walks';
   $('toBlow').disabled = true; $('toEnd').disabled = true; sky.style.opacity = 1;
-  $('useBreath').hidden = false; $('tapMode').hidden = false; $('breath').classList.remove('on');
-  $('blowTitle').innerHTML = 'Blow gently.<br>Let your hand open.';
+  $('breath').classList.remove('on', 'inhale');
+  $('blowTitle').innerHTML = 'Take a deep<br>breath in…'; $('blowHow').textContent = ''; $('tapMode').hidden = true; $('useBreath').hidden = true;
   scene('bgHandClosed'); panel('letgo');
 });
 
